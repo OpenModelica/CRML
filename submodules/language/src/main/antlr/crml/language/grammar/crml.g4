@@ -7,25 +7,29 @@ definition : definition_type id 'is' dependency* '{'
 		(element_def)* 
 		'}'  ';' EOF;	
 
-dependency : (id |'flatten' '{' id (',' id)* '}') 'union' ;
+dependency 
+	: id 'union' # SingleDependency
+	|'flatten' '{' id (',' id)* '}' 'union' # DependencySet
+	;
 
 definition_type : 'model' | 'package' | 'library'; // should we keep library?
 
-element_def : comment | template | class_def | uninstantiated_def | type_def | operator | var_def | category;
+element_def 
+	: comment # CommentElement
+	| template # TemplateElement
+	| class_def # ClassElement
+	| uninstantiated_def # UninstantiatedElement
+	| type_def # TypeElement
+	| operator # OperatorElement
+	| var_def # VaraibleElement
+	| category # CategoryElement
+	;
 	
-class_def : class_prefix? 'class' id 'is' ('{' class_var_def+ '}' ('extends' type class_params? id? )?)';' ;
+class_def : 'class' id 'is' ('{' class_var_def+ '}' extension? )';' ;
 
-type_def : class_prefix? 'type' id 'is' id ('(' type_param (',' type_param)* ')') type_alias? ';';
-
-class_prefix : 'partial';
-
-type_param : (type_param_string_prefix '=' string) | (type_param_number_prefix '=' number);
-
-type_param_string_prefix : 'SIUnit' | 'userUnit';
-
-type_param_number_prefix : 'rate' | 'offset' | 'u';
-
-type_alias : prefix = 'alias' alias? | alias;
+extension 
+	: 'extends' type class_params? id?
+	;
 
 uninstantiated_def : static_qualifier (type id (',' id)* | structure_type id (',' id)* )';' ;
 
@@ -37,11 +41,7 @@ category_pair : '(' op ',' op ')';
 
 //association : 'Category' empty_set c_set=id 'is' 'associate' c_name=id 'with' c_op_name=user_keyword ';';
  
-var_def : var_qualifier? type id  (arg_list | 'is' (exp | is_external = 'external' alias?))?';' ;
-
-// Both square brackets are optional so that the parses sees the id as an
-// alias if any or both are missing, and can then inform the user about it.
-alias : '['? id ']'?;
+var_def : var_qualifier? type id  (arg_list | 'is' (exp | is_external = 'external'))? ';' ;
 
 operator : 'Operator' '[' type ']' operator_def ';' ;
 
@@ -52,6 +52,8 @@ class_params : '(' (id '=' exp)+ ')';
 operator_def :  (type id | user_keyword)+ '=' apply_category? exp ;
 
 apply_category : 'apply' assoc=id 'on';
+	 
+type_def : 'type' id ('extends' type  arg_list? id?)?  ('{' class_var_def * '}' )? ;
 	 
 class_var_def : ( var_def )|'alias' id ';'| comment
 			| 'forbid' (op| op) (',' (op| op))* ';' | uninstantiated_def ;
@@ -72,7 +74,7 @@ external_type : type | structure_type ;
 
 boolean_value : 'true' |'false' | 'undecided' | 'undefined' ;
 
-constant : boolean_value | string | number alias? | time;
+constant : boolean_value | string | number | time;
 
 time : 'time';
 
@@ -80,15 +82,13 @@ set_def : '{' (exp (',' exp)*) '}' | empty_set;
 
 empty_set : '{' '}';
 
-sub_exp : '(' exp ')' alias?;
+sub_exp : '(' exp ')' ;
 
 trim : 'trim' exp 'on' exp;
 
 sum: 'sum' '(' exp (',' exp)+')' ;
 
 proj : id 'proj' ('(' id ')')?  id ;
-
-if_exp : 'if' if_e=exp 'then' then_e=exp ('else' else_e=exp);
 
 when_exp : 'when' when_e=exp 'then' then_e=exp;
 
@@ -98,18 +98,20 @@ duration : 'duration' exp 'on' exp;
 
 tick : 'tick' id;
     
-exp : sub_exp | id | constant | constructor | sum |trim |  proj | period_op | iterator
-	//| 'apply' cat=id 'on' '(' exp ')'
-	| right=exp runary=right_op 
-	| lunary=builtin_op left=exp 
-	| left=exp binary=builtin_op right=exp
-	| uright=user_keyword right=exp 
-	| left=exp ubinary=user_keyword right=exp 
-	| left=exp uleft=user_keyword  
-	| 'element' | 'terminate' | when_exp | exp 'at' at=exp 
-	| integrate | tick | crml_component_reference | if_exp | set_def | 'evaluate' exp | duration;
+ exp : sub_exp | id | constant | constructor | sum |trim |  proj | period_op | iterator
+	 //| 'apply' cat=id 'on' '(' exp ')'
+	 | right=exp runary=right_op 
+	 | lunary=builtin_op left=exp 
+	 | left=exp binary=builtin_op right=exp
+ 	 | uright=user_keyword right=exp 
+	 | left=exp ubinary=user_keyword right=exp 
+	 | left=exp uleft=user_keyword  
+ 	 | 'element' | 'terminate' | when_exp | exp 'at' at=exp 
+ 	 | integrate | tick |crml_component_reference | if_exp | set_def | 'evaluate' exp | duration;
  	 
 iterator : name= ITERATOR;
+
+if_exp : 'if' if_e=exp 'then' then_e=exp ('else' else_e=exp);
 
 constructor : 'new' type (arg_list | exp)?;
 	
