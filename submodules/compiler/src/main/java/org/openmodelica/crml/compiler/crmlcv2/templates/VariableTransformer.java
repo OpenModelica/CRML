@@ -1,9 +1,11 @@
 package org.openmodelica.crml.compiler.crmlcv2.templates;
 
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
+import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.model.metamodel.Set;
+import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.modelica.metamodel.ClassDefinition;
 import org.openmodelica.crml.modelica.metamodel.ComponentDeclaration;
@@ -47,18 +49,41 @@ public final class VariableTransformer implements Modelica {
         if (Boolean.TRUE.equals(variable.getConstant())) {
             declaration.setVariability(Variability.CONSTANT);
         }
-        if (variable.getDefinition() instanceof Set<?>) {
-            // A set-valued variable is an array of its element type, which is not
-            // its declared CRML domain: "Periods P3 is { P1, P2, Pn }" declares a
-            // set of Periods, and its elements are Periods, not CRMLPeriods.
-            Set<?> set = (Set<?>) variable.getDefinition();
-            Reference<ClassDefinition> elementType = transformer.sets().elementType(set);
-            if (elementType != null) {
-                declaration.setDeclaredType(elementType);
+        if (isArray(variable)) {
+            Integer size = arraySize(variable);
+            if (size == null) {
+                ctx.reportWithPlaceholder(Diagnostics.notYetImplemented("Variable.CollectionSize",
+                    "variable '" + variable.getName() + "' was dropped: it is a set whose size cannot be "
+                    + "worked out before the model runs, and a Modelica array needs one", variable));
+                return;
             }
-            declaration.getArrayDimensions().add(dimension(integer(SetTransformer.sizeOf(set))));
+            // The element type is the declared domain, already set from the
+            // declaration above: "Boolean {} S" is an array of Boolean4.
+            declaration.getArrayDimensions().add(dimension(integer(size)));
         }
         ctx.declare(declaration, variable);
+    }
+
+    /**
+     * True when the variable becomes a Modelica array: a set by its declared
+     * type ("Boolean {} S is not { a, b }"), or a variable defined by a set
+     * literal. The latter includes "Periods P3 is { P1, P2, Pn }", which the
+     * object model does not count as a collection (it builds one Periods).
+     */
+    private static boolean isArray(Variable variable) {
+        return Boolean.TRUE.equals(variable.getCollection()) || variable.getDefinition() instanceof Set<?>;
+    }
+
+    /**
+     * The number of elements of the array, or null when it is not known before
+     * the model runs, for example for an external set.
+     */
+    private static Integer arraySize(Variable variable) {
+        Value definition = variable.getDefinition();
+        if (definition instanceof Set<?>) {
+            return SetTransformer.sizeOf((Set<?>) definition);
+        }
+        return definition == null ? null : definition.inferSize();
     }
 
     /**
