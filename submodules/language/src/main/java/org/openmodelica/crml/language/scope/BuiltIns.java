@@ -55,6 +55,7 @@ public final class BuiltIns {
         binary.put("mod", BuiltinBinaryOperatorKind.MOD);
         binary.put("^", BuiltinBinaryOperatorKind.POW);
         binary.put("filter", BuiltinBinaryOperatorKind.FILTER);
+        binary.put("union", BuiltinBinaryOperatorKind.UNION);
         BINARY_OPERATORS = Collections.unmodifiableMap(binary);
 
         Map<String, BuiltinUnaryOperatorKind> unary = new LinkedHashMap<>();

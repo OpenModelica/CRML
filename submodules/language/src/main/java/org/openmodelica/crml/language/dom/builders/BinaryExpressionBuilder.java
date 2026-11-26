@@ -28,7 +28,8 @@ public class BinaryExpressionBuilder {
             context.bop4!=null ^ 
             context.bop5!=null ^ 
             context.bop6!=null ^
-            context.bop7!=null
+            context.bop7!=null ^
+            context.bop8!=null
         )) || (
             context.aggrop!=null &&
             context.rhs!=null &&
@@ -75,6 +76,7 @@ public class BinaryExpressionBuilder {
         if(context.bop5!=null) return context.bop5.getText();
         if(context.bop6!=null) return context.bop6.getText();
         if(context.bop7!=null) return context.bop7.getText();
+        if(context.bop8!=null) return context.bop8.getText();
         throw new IllegalStateException("No binary operator found in context: "+context.getText());
     }
     private static BuiltinBinaryOperatorKind resolveBinaryOpCode(String text){
