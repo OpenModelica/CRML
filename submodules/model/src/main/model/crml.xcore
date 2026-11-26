@@ -312,6 +312,10 @@ enum BuiltinBinaryOperatorKind {
      */
     LOG = 23
     /*
+     * Union of two sets.
+     */
+    UNION = 24
+    /*
      * Value of the left operand at the ticks of a Clock ({@code x at c}).
      */
     AT = 101

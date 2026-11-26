@@ -163,6 +163,7 @@ exp
 	| lhs=exp bop4=('<'|'<='|'>='|'>'|'=='|'<>') rhs=exp
 	| lhs=exp bop5=('and'|'or') rhs=exp
 	| lhs=exp bop6='at' rhs=exp
+	| lhs=exp bop8='union' rhs=exp
 // Loosest: everything to its right is the condition, as the corpus writes it:
 // c filter (a) and (b) is c filter ((a) and (b)).
 	| lhs=exp bop7='filter' rhs=exp

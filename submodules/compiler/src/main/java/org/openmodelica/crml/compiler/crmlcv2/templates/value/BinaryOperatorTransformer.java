@@ -207,6 +207,8 @@ public final class BinaryOperatorTransformer implements Modelica {
                 throw CRMLCompilerException.unsupported(Diagnostics.unsupported(opType,
                     "CRMLtoModelica.mo has no implementation for 'at', although CRML defines it "
                     + "and the test corpus exercises it", op));
+            case UNION:
+                return call(builtinRef("cat"), integer(1), lhs, rhs);
             default:
                 throw CRMLCompilerException.unsupported(Diagnostics.unsupported(opType,
                     "this operator kind is not produced by the current AST builders", op));
