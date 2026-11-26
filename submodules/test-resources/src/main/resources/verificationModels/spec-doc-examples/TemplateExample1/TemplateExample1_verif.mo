@@ -1,8 +1,7 @@
 within CRML_test.Spec_doc.TemplateExample1;
 model TemplateExample1_verif
-  import CRML_test;
-  extends CRML_test.Spec_doc.BooleanAccumulation.BooleanAccumulation;
-  CRML_test.Spec_doc.BooleanAccumulation.BooleanAccumulation_externals externals
+  extends TemplateExample1;
+  TemplateExample1_externals externals
     annotation (Placement(transformation(extent={{-200,0},{-140,60}})));
 equation
   // Bindings
