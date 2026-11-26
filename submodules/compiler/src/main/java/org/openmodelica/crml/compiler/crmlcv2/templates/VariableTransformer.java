@@ -1,7 +1,6 @@
 package org.openmodelica.crml.compiler.crmlcv2.templates;
 
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
-import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.model.metamodel.Set;
@@ -50,16 +49,13 @@ public final class VariableTransformer implements Modelica {
             declaration.setVariability(Variability.CONSTANT);
         }
         if (isArray(variable)) {
-            Integer size = arraySize(variable);
-            if (size == null) {
-                ctx.reportWithPlaceholder(Diagnostics.notYetImplemented("Variable.CollectionSize",
-                    "variable '" + variable.getName() + "' was dropped: it is a set whose size cannot be "
-                    + "worked out before the model runs, and a Modelica array needs one", variable));
-                return;
-            }
             // The element type is the declared domain, already set from the
             // declaration above: "Boolean {} S" is an array of Boolean4.
-            declaration.getArrayDimensions().add(dimension(integer(size)));
+            // When the size is not known here, the dimension is ":" and the
+            // binding fixes it: the definition for an internal set, a modifier
+            // from the harness (extends M(S = ...)) for an external one.
+            Integer size = arraySize(variable);
+            declaration.getArrayDimensions().add(dimension(size == null ? null : integer(size)));
         }
         ctx.declare(declaration, variable);
     }

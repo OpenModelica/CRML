@@ -155,8 +155,8 @@ public final class TransformationContext implements Modelica {
      * <p>In {@link #lifted lifted mode} the component becomes an array over the
      * slots of the region and the reference is to the current slot's entry. A
      * binding is moved into the loop body, as an equation for that entry. A
-     * component with modifications is not supported there
-     * ({@code Lift.BodyModification}).
+     * component with modifications ({@code Lift.BodyModification}) or with a
+     * ":" dimension ({@code Lift.UnsizedDimension}) is not supported there.
      */
     public ComponentReference declare(ComponentDeclaration declaration, EObject crmlSource) {
         if (frame != null) {
@@ -173,6 +173,13 @@ public final class TransformationContext implements Modelica {
             throw CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("Lift.BodyModification",
                 "component '" + declaration.getName() + "' has modifications, which cannot be "
                 + "written per element of a lifted application yet", crmlSource));
+        }
+        // A ":" dimension is sized by the binding, which is moved into the loop
+        // body below; Modelica cannot size a dimension from an equation.
+        if (declaration.getArrayDimensions().stream().anyMatch(d -> d.getSize() == null)) {
+            throw CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("Lift.UnsizedDimension",
+                "component '" + declaration.getName() + "' is an array whose size is set by its "
+                + "binding, which cannot be written per element of a lifted application yet", crmlSource));
         }
         reserveName(declaration.getName());
         ComponentDeclaration copy = EcoreUtil.copy(declaration);
