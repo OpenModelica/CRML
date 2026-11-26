@@ -82,7 +82,7 @@ public final class ValueTransformer implements Modelica {
             return integer(((IntegerConstant) value).getValue());
         }
         if (value instanceof StringConstant) {
-            return string(((StringConstant) value).getRawString());
+            return string(unescape(((StringConstant) value).getRawString()));
         }
         if (value instanceof TimeValue) {
             return ref("time");
@@ -176,5 +176,38 @@ public final class ValueTransformer implements Modelica {
     public static boolean isDeclarationOnly(Value value) {
         return value instanceof ConstructorValue
             && ConstructorTransformer.isDefaultConstructor((ConstructorValue) value);
+    }
+
+    /**
+     * The value of a CRML string literal from its text as written, which keeps
+     * the escape sequences ({@link StringConstant#getRawString()}). The Modelica
+     * printer escapes the value again, so passing the raw text would escape
+     * twice ({@code \"} would become {@code \\\"}). CRML has the escapes of
+     * Modelica: {@code \' \" \? \\ \a \b \f \n \r \t \v}.
+     */
+    static String unescape(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) {
+            return raw;
+        }
+        StringBuilder value = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c != '\\' || i + 1 == raw.length()) {
+                value.append(c);
+                continue;
+            }
+            char escaped = raw.charAt(++i);
+            switch (escaped) {
+                case 'a': value.append('\u0007'); break;
+                case 'b': value.append('\b'); break;
+                case 'f': value.append('\f'); break;
+                case 'n': value.append('\n'); break;
+                case 'r': value.append('\r'); break;
+                case 't': value.append('\t'); break;
+                case 'v': value.append('\u000B'); break;
+                default: value.append(escaped); // \' \" \? \\
+            }
+        }
+        return value.toString();
     }
 }

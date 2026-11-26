@@ -104,6 +104,11 @@ public final class ConstructorTransformer implements Modelica {
 
     private Expression stringCast(ConstructorValue constructor, Expression operand) {
         BuiltinType sourceType = constructor.getValue().inferType().getBuiltinType();
+        // Modelica's String() converts Integer, Real, Boolean and enumerations,
+        // not String: a String is already the value.
+        if (sourceType == BuiltinType.STRING) {
+            return operand;
+        }
         if (TypeCategories.isBoolean(sourceType)) {
             return call(libraryRef("CRMLtoModelica.Functions.Bool4toString"), operand);
         }
