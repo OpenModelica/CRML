@@ -63,7 +63,7 @@ public class LiftCheckModelTest extends MonitorTest {
             + "cannot pass checkModel");
 
         TestCase checkOver = null;
-        for (TestCase candidate : CaseDiscovery.discover("libraries/ETL_test")) {
+        for (TestCase candidate : VerificationETL.cases()) {
             if (candidate.name().equals("CheckOver_no_ext")) {
                 checkOver = candidate;
             }

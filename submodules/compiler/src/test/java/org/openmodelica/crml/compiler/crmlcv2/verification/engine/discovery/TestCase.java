@@ -2,6 +2,9 @@ package org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * One CRML model and where its fixtures are expected. Made by
@@ -20,13 +23,15 @@ public final class TestCase {
     private final Path source;
     private final Path harness;
     private final Path reference;
+    private final List<Path> libraryPath;
 
-    TestCase(String suite, String name, Path source, Path harness, Path reference) {
+    TestCase(String suite, String name, Path source, Path harness, Path reference, List<Path> libraryPath) {
         this.suite = suite;
         this.name = name;
         this.source = source;
         this.harness = harness;
         this.reference = reference;
+        this.libraryPath = Collections.unmodifiableList(new ArrayList<>(libraryPath));
     }
 
     public String suite() {
@@ -50,6 +55,14 @@ public final class TestCase {
     /** Where the reference is expected. */
     public Path reference() {
         return reference;
+    }
+
+    /**
+     * The folders whose libraries the model may use ({@code model M is ETL union ...}),
+     * loaded before it is translated; empty if the suite gives none.
+     */
+    public List<Path> libraryPath() {
+        return libraryPath;
     }
 
     /** True for a model with externals; false for a {@code *_no_ext} model. */
@@ -105,7 +118,8 @@ public final class TestCase {
     /** The fixtures and whether they exist, for the report. */
     public String describeFixtures() {
         return (needsHarness() ? "model with externals; harness " + (hasHarness() ? "present" : "missing")
-            : "*" + NO_EXTERNALS + " model") + "; reference " + (hasReference() ? "present" : "missing");
+            : "*" + NO_EXTERNALS + " model") + "; reference " + (hasReference() ? "present" : "missing")
+            + (libraryPath.isEmpty() ? "; no library path" : "; library path " + libraryPath);
     }
 
     @Override
