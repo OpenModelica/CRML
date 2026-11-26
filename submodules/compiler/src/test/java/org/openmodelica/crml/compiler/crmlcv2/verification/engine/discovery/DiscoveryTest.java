@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,5 +52,14 @@ public class DiscoveryTest {
         assertEquals("Model_no_ext", noExt.simulatedClass());
         assertNull(noExt.missingFor(Level.SIMULATE));
         assertTrue(noExt.missingFor(Level.VERIFY).startsWith("no reference result at"));
+    }
+
+    @Test
+    public void theLibraryPathIsGivenToEveryCase() {
+        assertTrue(CaseDiscovery.of("none", Paths.get("Model.crml")).libraryPath().isEmpty());
+
+        List<Path> libraries = Collections.singletonList(CaseDiscovery.LIBRARIES);
+        assertEquals(libraries, CaseDiscovery.of("none", Paths.get("Model.crml"), libraries).libraryPath());
+        assertEquals(libraries, CaseDiscovery.of("none", Paths.get("Model_no_ext.crml"), libraries).libraryPath());
     }
 }
