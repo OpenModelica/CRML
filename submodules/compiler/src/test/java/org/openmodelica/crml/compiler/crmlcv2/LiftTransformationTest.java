@@ -1016,4 +1016,22 @@ public class LiftTransformationTest implements Modelica {
         lifter.close(ref("x"), this.<ClassDefinition>builtinRef("Real"), BuiltinType.REAL, source);
         assertContains(direct.text(), "Real v[not_size1];", "v[i1] = 1;", "not_out1[i1] = x;");
     }
+
+    /** T16: a ":" dimension is sized by the binding, which lifting turns into an equation. */
+    @Test
+    public void anUnsizedArrayCannotBeDeclaredPerElement() {
+        Fixture fx = new Fixture();
+        Direct direct = new Direct();
+        UnaryOperator application = unary(BuiltinUnaryOperatorKind.NOT, element(fx.a));
+        LiftBuilder.linkAll(application);
+        Lifter lifter = direct.transformer.liftables().open(direct.ctx, application);
+
+        ComponentDeclaration unsized = component(this.<ClassDefinition>builtinRef("Real"), "u", ref("w"));
+        unsized.getArrayDimensions().add(dimension(null));
+        EObject source = application;
+        Diagnostic diagnostic = rejection(() -> lifter.body().declare(unsized, source));
+        assertEquals("Lift.UnsizedDimension", diagnostic.constructKind());
+        assertEquals(Diagnostic.Severity.WARNING, diagnostic.severity());
+        assertTrue(diagnostic.message().contains("'u'"), diagnostic.message());
+    }
 }
