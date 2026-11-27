@@ -323,7 +323,7 @@ names. It holds a `LoopFrame`. Only `Lifter` creates one, through the package-pr
 
 | Operation | Normal mode | Lifted mode |
 |---|---|---|
-| `declare(d, src)` | Adds `d` to the class and returns `ref(name)`. | Copies `d` and inserts the slot dimension **first**, so `name[p]` selects one slot whatever dimensions `d` has of its own. A binding becomes the body equation `name[p] = binding`. Buffers the copy and returns `name[p]`. A component with modifications → `Lift.BodyModification`. |
+| `declare(d, src)` | Adds `d` to the class and returns `ref(name)`. | Copies `d` and inserts the slot dimension **first**, so `name[p]` selects one slot whatever dimensions `d` has of its own. A binding becomes the body equation `name[p] = binding`. Buffers the copy and returns `name[p]`. A component with modifications → `Lift.BodyModification`. A component with a `:` dimension → `Lift.UnsizedDimension`, because the binding that would size it becomes an equation. |
 | `equate(e, src)` | Adds `e` to the class. | Buffers `e` as a loop-body equation. |
 | `allocateName`, `reserveName`, `defineClass`, `report*`, `nested` | — | Same as in normal mode. Classes are never generated per slot. |
 | `root()` | The root context. | Always a **normal-mode** context, even when the target is the root class. So an operator class that is first generated from inside a lifted body is never generated in lifted mode. |
@@ -398,6 +398,7 @@ assert on `constructKind`.
 | `Lift.SetWhereValueExpected` | WARNING (not yet implemented) | the lifted application | A lifted application in a scalar position. |
 | `Lift.UnknownResultType` | WARNING (not yet implemented) | the application | `inferType()` cannot type the result. |
 | `Lift.BodyModification` | WARNING (not yet implemented) | the declaration's source | A component with modifications declared in lifted mode. |
+| `Lift.UnsizedDimension` | WARNING (not yet implemented) | the declaration's source | A component with a `:` dimension declared in lifted mode. Modelica sizes `:` only from a binding, and lifting moves the binding into the loop body. |
 | `Lift.InstanceCount` | INFO | the application | `k ≥ 2` axes with per-slot components. The message gives the instance count. |
 | `BinaryOperator.<op>.aggregate` | WARNING (not yet implemented) | the aggregator | Aggregating with `+`, `-` or `*`. |
 
@@ -456,12 +457,13 @@ Its reference (`CheckOver_no_ext_ref.mat`) only covers 0-1 s, before the period 
 
 | Item | Status / default |
 |---|---|
-| A lifted block that builds a clock (`testModels/lifting/LiftClockBlock_no_ext.crml`) | It translates and passes `checkModel`. It does not simulate on OpenModelica 1.26.7 ("under-determined system"): OpenModelica miscounts the equations of `CRMLClock_build` in an instance array. The model's comment contains a library-side workaround that was tested on a copy of the library only. This is a known failing case in `LiftCheckModelTest`. |
-| `BlockInstantiation` binds record inputs by equation | An OMC probe showed a backend imbalance when an outer record input is bound by equation (`inst.P = P1`). Binding by modifier worked. Lifted instances keep their in-loop equations, which simulate. Check this again once `CRMLPeriods` holds `period[]`. If the problem reproduces, switch scalar instantiation to modifiers. |
+| A lifted block that builds a clock (`testModels/lifting/LiftClockBlock_no_ext.crml`) | Resolved. OpenModelica counted `clock.ticks[clock.counter] := time` in `CRMLClock_build` as one equation for the whole `ticks[]` when the clock is in an array of block instances (under-determined on 1.26.7, a silent build failure on 1.27.2). `CRMLClock_build` now assigns every entry in a `for` loop with an `if`, and the model simulates. |
+| `BlockInstantiation` binds record inputs by equation | Resolved for `CRMLPeriods`: a record equation over a record that holds an array of records fails to build on OpenModelica 1.27.2, so a Periods input is bound field by field (§7.1). Other record inputs are still bound by one equation, which works. |
 | Rolling back hoists made in the outer context when an enclosing declaration fails | A pre-existing gap. A region itself is atomic. The axes' own hoists, such as a stored set literal or an inner region, are not removed. Follow-up: `TransformationContext.checkpoint()` and `rollback()`. |
 | Aggregators `+`, `-`, `*` | Not yet implemented. |
 | Set-valued definitions such as `Boolean r is 'f' P.element;` | Reported as `Lift.SetWhereValueExpected`. |
 | Modifications on a component declared in lifted mode | Reported as `Lift.BodyModification`. |
+| A `:` dimension on a component declared in lifted mode | Reported as `Lift.UnsizedDimension`. Supporting it needs a size expression that does not refer to the loop index. |
 | Gating stateful instances in inactive slots (`active` or `reset` inputs) | Not done. The mask and the `undefined` substitution are enough for aggregation. The reference `CheckOver.mo` does not gate either. |
 | The `filter` idiom with `C.element` as a bound variable (`ETL.crml`) | Out of scope. `C.element` lifts `tick`, and the lifted result then reaches `>=` in a scalar position, so the model is rejected rather than translated with the wrong meaning. |
 | The **Experimental** items D3 and D5 | Review them after the first ETL models translate. |
@@ -498,12 +500,12 @@ Its reference (`CheckOver_no_ext_ref.mat`) only covers 0-1 s, before the period 
 | `submodules/language/src/test/java/org/openmodelica/crml/language/dom/LiftLinkingTest.java` | Unit, CRML text | Linking: two lifts of one call, a lift in parentheses, unary operators, binary-operator order (`lhs` before `rhs`), aggregator operands, other containers, chaining. |
 | `submodules/compiler/src/test/java/org/openmodelica/crml/compiler/crmlcv2/LiftTransformationTest.java` | Unit, object models built by hand | Every `collect` kind, functions and blocks over 1, 2 and 3 axes, row-major indexing, the same collection twice, chaining, broadcast evaluated once, a lift inside an operator body, built-ins (including block-backed ones), every diagnostic, distinct names for repeated regions, aggregators, and modifications in lifted mode. Region tests also check balance: the loop body holds `2 + (instance inputs per slot)` equations. |
 | `…/crmlcv2/specification/Lifting.java` | Specification report | Every model in `testModels/lifting` translates without errors. |
-| `…/crmlcv2/verification/LiftCheckModelTest.java` | `@Tag("omc")` | Runs `checkModel` and `simulate` on `testModels/lifting/*`. `checkOverNoExt` is skipped until §7.1 is resolved. |
+| `…/crmlcv2/verification/LiftCheckModelTest.java` | `@Tag("omc")` | Runs `checkModel` and `simulate` on `testModels/lifting/*`, and `checkOverNoExt` (skipped if the library has no Periods buffer, §7.1). |
 | `testModels/library-loading/lifting_in_library/` | Constraint files | Linking and generation of a lift inside a library operator. |
 
 Test models: `testModels/lifting/LiftOneAxis_no_ext.crml` (a function, a block and a built-in
 over one set, each aggregated), `LiftTwoAxes_no_ext.crml` (two axes and chaining), and
-`LiftClockBlock_no_ext.crml` (the known OMC failure, §7.2).
+`LiftClockBlock_no_ext.crml` (a lifted block that builds a clock, §7.2).
 
 Last recorded results in the local `build/test-results`:
 
@@ -512,7 +514,7 @@ Last recorded results in the local `build/test-results`:
 | `LiftLinkingTest` | 2026-11-24 | 7/7 passed |
 | `LiftTransformationTest` | 2026-11-24 | 29/29 passed |
 | `Lifting` | 2026-11-24 | 3/3 passed |
-| `LiftCheckModelTest` | 2026-11-23 | 2 passed, 1 failed (`LiftClockBlock_no_ext`, known), 1 skipped (`checkOverNoExt`) |
+| `LiftCheckModelTest` | 2026-11-25 | 4/4 passed |
 
 ### 8.3 Running
 
