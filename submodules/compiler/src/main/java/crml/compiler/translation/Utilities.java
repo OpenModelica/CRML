@@ -161,7 +161,7 @@ public class Utilities {
         
         lineInfo.line = token.getLine();
         
-        final String[] lines = token.getInputStream().toString().split("\\R", -1);
+        final String[] lines = token.getInputStream().toString().split("\\r?\\n", -1);
         lineInfo.lineContent = lines[lineInfo.line - 1];
 
         return lineInfo;
