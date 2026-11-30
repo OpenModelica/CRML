@@ -994,6 +994,9 @@ class IfValue extends Value {
  * <li>{@code new T x}: the {@link #getValue() value} is set, or</li>
  * <li>{@code new T}: neither is set, it is the default constructor.</li>
  * </ul>
+ * A declaration with an argument list, {@code T o (a = x)}, is the variable
+ * {@code o} defined by {@code new T (a = x)}.
+ * Bindings and value are mutually exclusive (checked by validation).
  */
 class ConstructorValue extends Value {
     /*
@@ -1001,7 +1004,6 @@ class ConstructorValue extends Value {
      */
     contains TypeReference domain
 
-    //TODO: (validation) bindings and value should be mutually exclusive
     /*
      * Values of the variables of the constructed type, by name.
      */

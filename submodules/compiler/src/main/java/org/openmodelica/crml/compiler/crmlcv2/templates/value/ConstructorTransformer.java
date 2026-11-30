@@ -11,6 +11,7 @@ import org.openmodelica.crml.model.metamodel.BuiltinType;
 import org.openmodelica.crml.model.metamodel.ConstructorValue;
 import org.openmodelica.crml.model.metamodel.Element;
 import org.openmodelica.crml.model.metamodel.PeriodsValue;
+import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.modelica.metamodel.ComponentDeclaration;
 import org.openmodelica.crml.modelica.metamodel.ComponentReference;
 import org.openmodelica.crml.modelica.metamodel.Expression;
@@ -78,14 +79,31 @@ public final class ConstructorTransformer implements Modelica {
     }
 
     /**
-     * A constructor with an argument list - "new Contract(ecs is ecs, consumer is
-     * consumer)" - instantiates a class. It becomes a component of that class
-     * whose modifications bind the named members, hoisted onto the target class
-     * so the expression can be a reference to it.
+     * True for a constructor with an argument list - "new Contract(ecs is ecs,
+     * consumer is consumer)" - which instantiates a class.
+     */
+    public static boolean instantiatesClass(Value value) {
+        return value instanceof ConstructorValue && !((ConstructorValue) value).getBindings().isEmpty();
+    }
+
+    /**
+     * A constructor with an argument list used as a value. A Modelica model
+     * instance is not a value, so it becomes a component of the class whose
+     * modifications bind the named members, hoisted onto the target class so
+     * the expression can be a reference to it.
      */
     private ComponentReference instantiate(TransformationContext ctx, ConstructorValue constructor) {
-        ComponentDeclaration instance = component(
-            transformer.types().resolve(ctx, constructor.getDomain()), ctx.allocateName("inst"));
+        return ctx.declare(instance(ctx, constructor, ctx.allocateName("inst")), constructor);
+    }
+
+    /**
+     * The component {@code name} of the class a constructor with an argument
+     * list instantiates, with a modification per binding: "C o(x = 1, y = 2)".
+     * Also how a variable defined by such a constructor is declared, since a
+     * model component cannot have a binding equation.
+     */
+    public ComponentDeclaration instance(TransformationContext ctx, ConstructorValue constructor, String name) {
+        ComponentDeclaration instance = component(transformer.types().resolve(ctx, constructor.getDomain()), name);
         for (Binding binding : constructor.getBindings()) {
             Element member = binding.getElement();
             if (member == null || member.getName() == null) {
@@ -99,7 +117,7 @@ public final class ConstructorTransformer implements Modelica {
             instance.getModifications().add(
                 mod(member.getName(), transformer.values().transform(ctx, binding.getValue())));
         }
-        return ctx.declare(instance, constructor);
+        return instance;
     }
 
     private Expression stringCast(ConstructorValue constructor, Expression operand) {
