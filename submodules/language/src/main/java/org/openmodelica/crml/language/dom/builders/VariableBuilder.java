@@ -16,10 +16,12 @@ import org.openmodelica.crml.model.metamodel.Variable;
 public class VariableBuilder {
     private final BuildContext builder;
     private final CRMLFactory factory;
-    
+    private final ConstructorBuilder constructors;
+
     public VariableBuilder(BuildContext builder) { 
         this.builder = builder;  
         this.factory = builder.factory();
+        this.constructors = new ConstructorBuilder(builder);
     }
 
     public Variable variable(Var_defContext context){
@@ -35,10 +37,15 @@ public class VariableBuilder {
         TypeReference typeref = (TypeReference) builder.build(context.type(), SingleBuildResult.class).<TypeReference>result();
         var.setDomain(typeref);
 
-        // Left out if it cannot be built: the variable is still declared.
-        SingleBuildResult<?> definition = builder.buildPart(context.exp(), SingleBuildResult.class);
-        if(definition != null){
-            var.setDefinition(definition.<Value>result());
+        if (context.arg_list() != null) {
+            // T o (x = e, ...) is T o is new T (x = e, ...).
+            var.setDefinition(constructors.get(context.type(), context.arg_list()));
+        } else {
+            // Left out if it cannot be built: the variable is still declared.
+            SingleBuildResult<?> definition = builder.buildPart(context.exp(), SingleBuildResult.class);
+            if(definition != null){
+                var.setDefinition(definition.<Value>result());
+            }
         }
 
         var.setCollection(isCollection(context, var));

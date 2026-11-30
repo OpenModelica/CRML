@@ -3,6 +3,8 @@ package org.openmodelica.crml.compiler.crmlcv2.templates;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
+import org.openmodelica.crml.compiler.crmlcv2.templates.value.ConstructorTransformer;
+import org.openmodelica.crml.model.metamodel.ConstructorValue;
 import org.openmodelica.crml.model.metamodel.Set;
 import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.model.metamodel.Variable;
@@ -30,6 +32,10 @@ public final class VariableTransformer implements Modelica {
     }
 
     public void transform(TransformationContext ctx, Variable variable) {
+        if (ConstructorTransformer.instantiatesClass(variable.getDefinition())) {
+            declareInstance(ctx, variable);
+            return;
+        }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
 
         Expression binding = null;
@@ -56,6 +62,26 @@ public final class VariableTransformer implements Modelica {
             // from the harness (extends M(S = ...)) for an external one.
             Integer size = arraySize(variable);
             declaration.getArrayDimensions().add(dimension(size == null ? null : integer(size)));
+        }
+        ctx.declare(declaration, variable);
+    }
+
+    /**
+     * A variable defined by a constructor with an argument list - "C o is new
+     * C (x is 1)", or "C o (x is 1)" - is the instance itself, "C o(x = 1)":
+     * a model component cannot have a binding equation. Its type is the
+     * constructed class, which may be a subclass of the declared one.
+     */
+    private void declareInstance(TransformationContext ctx, Variable variable) {
+        ComponentDeclaration declaration;
+        try {
+            declaration = transformer.constructors().instance(ctx, (ConstructorValue) variable.getDefinition(),
+                variable.getName());
+        } catch (CRMLCompilerException.UnsupportedConstruct e) {
+            Diagnostic cause = e.diagnostic();
+            ctx.reportWithPlaceholder(cause.withMessage("variable '" + variable.getName() + "' was dropped: " + cause.message(),
+                cause.crmlSource() == null ? variable : cause.crmlSource()));
+            return;
         }
         ctx.declare(declaration, variable);
     }

@@ -5,6 +5,8 @@ import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.model.metamodel.Variable;
+import org.openmodelica.crml.model.metamodel.ConstructorValue;
+import org.openmodelica.crml.compiler.crmlcv2.templates.value.ConstructorTransformer;
 import org.openmodelica.crml.modelica.metamodel.ClassDefinition;
 import org.openmodelica.crml.modelica.metamodel.ComponentDeclaration;
 import org.openmodelica.crml.modelica.metamodel.Expression;
@@ -74,6 +76,19 @@ public final class ClassTransformer implements Modelica {
      * record.
      */
     private void declare(TransformationContext ctx, Variable variable) {
+        if (ConstructorTransformer.instantiatesClass(variable.getDefinition())) {
+            // "D d (x is 1)": the member is the instance itself, "D d(x = 1)",
+            // as for a variable of a model.
+            try {
+                ctx.declare(transformer.constructors().instance(ctx, (ConstructorValue) variable.getDefinition(),
+                    variable.getName()), variable);
+            } catch (CRMLCompilerException.UnsupportedConstruct e) {
+                Diagnostic cause = e.diagnostic();
+                ctx.reportWithPlaceholder(cause.withMessage("member '" + variable.getName() + "' was dropped: " + cause.message(),
+                    cause.crmlSource() == null ? variable : cause.crmlSource()));
+            }
+            return;
+        }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
 
         Expression definition = null;

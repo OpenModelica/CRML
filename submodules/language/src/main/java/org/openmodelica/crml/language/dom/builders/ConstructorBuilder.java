@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.eclipse.emf.ecore.EClass;
 
+import crml.language.grammar.crmlParser.Arg_listContext;
 import crml.language.grammar.crmlParser.ConstructorContext;
 import crml.language.grammar.crmlParser.Constructor_headContext;
 import crml.language.grammar.crmlParser.ExpContext;
@@ -37,28 +38,50 @@ public class ConstructorBuilder {
      */
     public ConstructorValue get(ConstructorContext context){
         ConstructorValue constval = create(context.type());
-
-        if(context.arg_list() != null){
-            List<IdContext> ids = context.arg_list().id();
-            List<ExpContext> exps = context.arg_list().exp();
-
-            for(int i = 0; i < ids.size(); i++){
-                Binding binding = factory.createBinding();
-                builder.link(
-                    binding, 
-                    bc.getEStructuralFeature("element"), 
-                    ids.get(i).getText(),
-                    new ScopeResolutionOptions(ResolutionStrategy.CONSTRUCTOR_BINDING)
-                );
-
-                Value value = (Value) builder.build(exps.get(i), SingleBuildResult.class).<Value>result();
-                binding.setValue(value);
-
-                constval.getBindings().add(binding);
-            }
-        }
         // Without an argument list this is the default constructor: nothing to bind.
+        bind(constval, context.arg_list());
         return constval;
+    }
+
+    /**
+     * The constructor a declaration with an argument list stands for:
+     * {@code T o (x = e, ...)} is {@code T o is new T (x = e, ...)}.
+     *
+     * @param type the declared type, {@code T}
+     * @param args {@code (x = e, ...)}
+     */
+    public ConstructorValue get(TypeContext type, Arg_listContext args){
+        ConstructorValue constval = create(type);
+        bind(constval, args);
+        return constval;
+    }
+
+    /**
+     * Adds a binding to {@code constval} for every {@code x = e} of
+     * {@code args}; {@code x} is resolved among the members of the
+     * constructed class. Nothing if {@code args} is null.
+     */
+    private void bind(ConstructorValue constval, Arg_listContext args){
+        if (args == null) {
+            return;
+        }
+        List<IdContext> ids = args.id();
+        List<ExpContext> exps = args.exp();
+
+        for(int i = 0; i < ids.size(); i++){
+            Binding binding = factory.createBinding();
+            builder.link(
+                binding, 
+                bc.getEStructuralFeature("element"), 
+                ids.get(i).getText(),
+                new ScopeResolutionOptions(ResolutionStrategy.CONSTRUCTOR_BINDING)
+            );
+
+            Value value = (Value) builder.build(exps.get(i), SingleBuildResult.class).<Value>result();
+            binding.setValue(value);
+
+            constval.getBindings().add(binding);
+        }
     }
 
     /**

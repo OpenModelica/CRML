@@ -224,7 +224,10 @@ public class BlockBackedConstructsTest {
         assertTrue(text.contains("CRMLtoModelica.Types.CRMLClock c1 = c2;"), text);
     }
 
-    /** A constructor with an argument list instantiates a class. */
+    /**
+     * A variable defined by a constructor with an argument list is the instance
+     * itself: a model component cannot have a binding equation.
+     */
     @Test
     public void aConstructorWithBindingsBecomesAComponentWithModifications() {
         Variable member = variable("consumer", BuiltinType.BOOLEAN, null);
@@ -258,7 +261,7 @@ public class BlockBackedConstructsTest {
 
         String text = new OMCv2().translate(model);
 
-        assertTrue(text.contains("Contract inst1(consumer = b);"), text);
-        assertTrue(text.contains("Contract contract = inst1;"), text);
+        assertTrue(text.contains("Contract contract(consumer = b);"), text);
+        assertFalse(text.contains("inst1"), text);
     }
 }
