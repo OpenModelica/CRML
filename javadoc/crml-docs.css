@@ -1,0 +1,25 @@
+/*
+ * Added to every Javadoc site of the build (--add-stylesheet).
+ * a.crml-doc is the badge at the start of a package description that links to
+ * the package's design document on GitHub. Being in the first sentence, it
+ * shows in the package tables of the overview page as well.
+ */
+a.crml-doc {
+    display: inline-block;
+    margin: 0 4px 2px 0;
+    padding: 0 7px;
+    border: 1px solid #4d7a97;
+    border-radius: 10px;
+    background-color: #dee3e9;
+    color: #2c4557;
+    font-size: 0.85em;
+    font-weight: bold;
+    line-height: 1.6;
+    white-space: nowrap;
+    text-decoration: none;
+}
+a.crml-doc:hover,
+a.crml-doc:focus {
+    background-color: #4d7a97;
+    color: #ffffff;
+}
