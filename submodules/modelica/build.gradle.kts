@@ -90,6 +90,20 @@ xtext {
     }
 }
 
+// Fixes generateXtext failing after a change to the .xcore files when the build
+// runs in a new Gradle daemon, with "GenModel cannot be resolved" and
+// "EObject cannot be resolved to a type", and passing on the next run. The
+// cause and the fix are explained at the same block in model/build.gradle.kts.
+tasks.withType<org.xtext.gradle.tasks.XtextGenerate>().configureEach {
+    // Lazily: the plugin sets the sources after this block has run.
+    inputs.files(provider { allSources })
+        .withPropertyName("fullBuildSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(classpath)
+        .withPropertyName("fullBuildClasspath")
+        .withNormalizer(ClasspathNormalizer::class)
+}
+
 // ─────────────────────────────────────────────
 //  Source sets
 // ─────────────────────────────────────────────
