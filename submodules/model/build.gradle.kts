@@ -144,6 +144,33 @@ xtext {
     }
 }
 
+// Fixes generateXtext failing after a change to the .xcore files (or to the
+// Java sources or classpath) when the build runs in a new Gradle daemon, with
+//   ERROR:GenModel cannot be resolved.
+//   ERROR:A generic type in this context must refer to a classifier or a type parameter
+//   ERROR:Type mismatch: cannot convert from Object to boolean
+// and passing on the next run.
+//
+// Cause, in the Xtext Gradle plugin: the builder keeps its index of the
+// classpath jars in the daemon's memory, and on an incremental run indexes only
+// the jars Gradle reports as changed. In a new daemon, an incremental run leaves
+// the Xcore library unindexed, so @GenModel and the String and Boolean types do
+// not resolve. The failure discards the task's history, which is why the next
+// run is a full one and passes.
+//
+// The fix registers the sources and the classpath again, as non-incremental
+// inputs: a run with changes is then always a full one and indexes every jar,
+// and a run without changes is still up to date.
+tasks.withType<org.xtext.gradle.tasks.XtextGenerate>().configureEach {
+    // Lazily: the plugin sets the sources after this block has run.
+    inputs.files(provider { allSources })
+        .withPropertyName("fullBuildSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(classpath)
+        .withPropertyName("fullBuildClasspath")
+        .withNormalizer(ClasspathNormalizer::class)
+}
+
 // ─────────────────────────────────────────────
 //  Source sets
 // ─────────────────────────────────────────────
