@@ -112,7 +112,11 @@ allprojects {
         (options as StandardJavadocDocletOptions).apply {
             tags("generated:X", "model:X", "ordered:X")
             addStringOption("Xdoclint:none", "-quiet")
+            // Style of the badges that link package descriptions to their
+            // documents on GitHub. "-add-stylesheet" is written as --add-stylesheet.
+            addStringOption("-add-stylesheet", rootProject.file("javadoc/crml-docs.css").path)
         }
+        inputs.file(rootProject.file("javadoc/crml-docs.css"))
     }
 }
 
@@ -206,6 +210,11 @@ val javadocAll by tasks.registering(Javadoc::class) {
     description = "Generates the Javadoc of all the projects into build/docs/javadoc."
     title = "CRML compiler API"
     setDestinationDir(layout.buildDirectory.dir("docs/javadoc").get().asFile)
+    // The overview page explains the documentation badges and links the documents
+    // that are not about one package.
+    val overview = file("javadoc/overview.html")
+    inputs.file(overview)
+    options.overview = overview.path
     // The site contains only what is generated now, not leftovers of removed classes.
     doFirst { delete(destinationDir) }
 }

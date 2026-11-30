@@ -1,4 +1,5 @@
 /**
+ * <a class="crml-doc" href="https://github.com/PELAB-LiU/CRML/blob/elephant/submodules/language/SCOPING_SPEC.md" title="SCOPING_SPEC.md on GitHub">Scoping</a>
  * Loading CRML models together with the libraries they depend on.
  *
  * <p>One parsed file is one {@link org.openmodelica.crml.language.workspace.CrmlResource}.
