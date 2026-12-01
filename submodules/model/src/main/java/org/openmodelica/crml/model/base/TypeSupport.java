@@ -1,6 +1,8 @@
 package org.openmodelica.crml.model.base;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -18,7 +20,30 @@ import org.openmodelica.crml.model.metamodel.TypeParameter;
  */
 public final class TypeSupport {
 
+    /** The SI unit of a type, a string ({@code SIUnit = "Pa"}). */
+    public static final String SI_UNIT = "SIUnit";
+    /** The unit of the values of a type, a string ({@code userUnit = "bar"}). */
+    public static final String USER_UNIT = "userUnit";
+    /** Conversion rate to SI units, a number: SI value = rate * u + offset. */
+    public static final String RATE = "rate";
+    /** Offset of the conversion to SI units, a number. */
+    public static final String OFFSET = "offset";
+    /** Value in user units, a number. */
+    public static final String U = "u";
+
+    /** The parameters whose value is a string. */
+    public static final Set<String> STRING_PARAMETERS =
+        Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(SI_UNIT, USER_UNIT)));
+    /** The parameters whose value is a number. */
+    public static final Set<String> NUMBER_PARAMETERS =
+        Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(RATE, OFFSET, U)));
+
     private TypeSupport() {
+    }
+
+    /** True if {@code name} is one of the parameters a type can have. */
+    public static boolean isParameter(String name) {
+        return STRING_PARAMETERS.contains(name) || NUMBER_PARAMETERS.contains(name);
     }
 
     /** See {@link Type#getParameter(String)}: the type's own parameter of that name. */

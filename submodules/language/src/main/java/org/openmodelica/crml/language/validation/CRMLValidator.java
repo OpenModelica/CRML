@@ -19,6 +19,15 @@ import org.openmodelica.crml.language.validation.rules.ConstructorArguments;
 import org.openmodelica.crml.language.validation.rules.NameConflicts;
 import org.openmodelica.crml.language.validation.rules.PartialClassInstantiation;
 import org.openmodelica.crml.language.validation.rules.UnnamedOperatorHasKeyword;
+import org.openmodelica.crml.language.validation.rules.types.AliasBrackets;
+import org.openmodelica.crml.language.validation.rules.types.AliasResolution;
+import org.openmodelica.crml.language.validation.rules.types.PartialTypeAlias;
+import org.openmodelica.crml.language.validation.rules.types.RateNotZero;
+import org.openmodelica.crml.language.validation.rules.types.RootTypeHasSIUnit;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterBindings;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterKinds;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterNames;
+import org.openmodelica.crml.language.validation.rules.types.TypeParent;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 
 /**
@@ -61,6 +70,15 @@ public class CRMLValidator extends EObjectValidator {
         rules.add(new NameConflicts());
         rules.add(new ConstructorArguments());
         rules.add(new PartialClassInstantiation());
+        rules.add(new TypeParameterNames());
+        rules.add(new TypeParameterKinds());
+        rules.add(new TypeParameterBindings());
+        rules.add(new TypeParent());
+        rules.add(new RootTypeHasSIUnit());
+        rules.add(new RateNotZero());
+        rules.add(new PartialTypeAlias());
+        rules.add(new AliasBrackets());
+        rules.add(new AliasResolution());
         return rules;
     }
 

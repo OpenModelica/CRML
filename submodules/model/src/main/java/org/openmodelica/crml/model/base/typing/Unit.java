@@ -2,6 +2,7 @@ package org.openmodelica.crml.model.base.typing;
 
 import java.util.Objects;
 
+import org.openmodelica.crml.model.base.TypeSupport;
 import org.openmodelica.crml.model.metamodel.StringConstant;
 import org.openmodelica.crml.model.metamodel.Type;
 import org.openmodelica.crml.model.metamodel.TypeParameter;
@@ -55,7 +56,7 @@ public final class Unit {
         if (type == null) {
             return null;
         }
-        TypeParameter parameter = type.findParameter("SIUnit");
+        TypeParameter parameter = type.findParameter(TypeSupport.SI_UNIT);
         if (parameter == null || !(parameter.getValue() instanceof StringConstant)) {
             return null;
         }
