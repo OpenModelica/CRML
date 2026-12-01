@@ -31,6 +31,14 @@ extension
 	: 'extends' type class_params? id?
 	;
 
+type_def : partial='partial'? 'type' id 'is' id ('(' type_param (',' type_param)* ')')? type_alias? ';';
+
+// The parameter names (SIUnit, userUnit, rate, offset, u) and the form of their
+// values are checked by validation rules, not by the grammar.
+type_param : name=id '=' value=exp ;
+
+type_alias : prefix = 'alias' alias? | alias;
+
 uninstantiated_def : static_qualifier (type id (',' id)* | structure_type id (',' id)* )';' ; //TODO
 
 static_qualifier : 'parameter' ; //TODO
@@ -41,7 +49,11 @@ category_pair : '(' op ',' op ')'; //TODO
 
 //association : 'Category' empty_set c_set=id 'is' 'associate' c_name=id 'with' c_op_name=user_keyword ';';
  
-var_def : cnst='constant'? var_qualifier? type id  (arg_list | 'is' (exp | is_external = 'external'))? ';' ;
+var_def : cnst='constant'? var_qualifier? type id  (arg_list | 'is' (exp | is_external = 'external' alias?))? ';' ;
+
+// Both square brackets are optional so that the parses sees the id as an
+// alias if any or both are missing, and can then inform the user about it.
+alias : '['? id ']'?;
 
 operator : 'Operator' (name=id ('='|'is') 'new'? 'Operator' )? '[' domain=type ']' operator_def ';' ;
 
@@ -67,8 +79,6 @@ operator_parameter
 operator_parameter_program: domain=type name=id ;
 
 apply_category : 'apply' assoc=id 'on'; //TODO
-	 
-type_def : partial='partial'? 'type' id ('extends' type  arg_list? id?)?  ('{' class_var_def * '}' )? ; //TODO
 	 
 class_var_def 
 	: var_def 
@@ -100,7 +110,7 @@ boolean_value : 'true' |'false' | 'undecided' | 'undefined' ;
 constant 
 	: boolean_value 
 	| string 
-	| number 
+	| number alias?
 	| time 
 	;
 
@@ -111,7 +121,7 @@ set_def : '{' (exp (',' exp)*)? '}' ;
 
 empty_set : '{' '}';
 
-sub_exp : '(' exp ')' ;
+sub_exp : '(' exp ')' alias?;
 
 trim : 'trim' exp 'on' exp;
 

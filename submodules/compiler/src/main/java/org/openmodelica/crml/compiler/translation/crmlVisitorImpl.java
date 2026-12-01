@@ -268,8 +268,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		prefix += ctx.id(0).getText();
 
 		String classPrefix = "";
-		if (ctx.class_prefix() != null) {
-			classPrefix = ctx.class_prefix().getText() + " ";
+		if (ctx.partial != null) {
+			classPrefix = ctx.partial.getText() + " ";
 		}
 
 		buffer.append(classPrefix + "model " + ctx.id(0).getText());
@@ -359,10 +359,10 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		parent = ctx.id(1).getText();
 
 		if (ctx.type_alias() != null) {
-			if (ctx.class_prefix() != null && ctx.class_prefix().getText().equals("partial")) {
+			if (ctx.partial != null) {
 				String errorMessage = "Type '" + Utilities.blue(name) + "' is partial and cannot have an alias";
 				ArrayList<Range> ranges = new ArrayList<Range>();
-				ranges.add(getRange(ctx.class_prefix().getStart(), ctx.class_prefix().getStop()));
+				ranges.add(getRange(ctx.partial, ctx.partial));
 				ranges.add(getRange(ctx.type_alias().getStart(), ctx.type_alias().getStop()));
 				Utilities.throwCompilerError(ctx.getStart(), errorMessage, ranges);
 			}
@@ -399,14 +399,16 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		if (SIUnit == null) {
 			if (parent.equals("Quantity")) {
 				String errorMessage = "Type '" + Utilities.blue(name) + "' has no parent and no SIUnit defined";
-				Range range = getRange(ctx.type_param(0).getStart(), ctx.type_param(ctx.type_param().size() - 1).getStop());
+				Range range = ctx.type_param().isEmpty()
+					? getRange(ctx.id(0).getStart(), ctx.id(1).getStop())
+					: getRange(ctx.type_param(0).getStart(), ctx.type_param(ctx.type_param().size() - 1).getStop());
 				Utilities.throwCompilerError(ctx.getStart(), errorMessage, range);
 			}
 			SIUnit = this.user_types.get(parent).SIUnit;
 		}
 
 		Boolean uniqueTypeName = true;
-		Boolean isPartial = ctx.class_prefix() != null && ctx.class_prefix().getText().equals("partial");
+		Boolean isPartial = ctx.partial != null;
 		UserType newType = new UserType(SIUnit, userUnit, rate, offset, u, parent, alias, isPartial, ctx);
 		if (this.user_types.containsKey(name)) {
 			if(!newType.equals(this.user_types.get(name))) {
@@ -449,16 +451,10 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 
 	@Override
 	public Value visitType_param(crmlParser.Type_paramContext ctx) {
-		String key = "";
-		String value = "";
-		if (ctx.string() != null) {
-			key = ctx.type_param_string_prefix().getText();
-			value = ctx.string().getText();
-		}
-		else if (ctx.number() != null) {
-			key = ctx.type_param_number_prefix().getText();
-			value = ctx.number().getText();
-		}
+		// The grammar takes any name and expression; the caller only knows
+		// SIUnit, userUnit, rate, offset and u, with literal values.
+		String key = ctx.name.getText();
+		String value = ctx.value.getText();
 		return new Value(value, key);
 	}
 
