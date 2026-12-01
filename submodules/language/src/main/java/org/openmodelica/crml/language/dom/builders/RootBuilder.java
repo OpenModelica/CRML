@@ -23,6 +23,7 @@ import org.openmodelica.crml.model.metamodel.CRMLFactory;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.Model;
+import org.openmodelica.crml.model.metamodel.Type;
 import org.openmodelica.crml.model.metamodel.Variable;
 
 public class RootBuilder {
@@ -71,6 +72,8 @@ public class RootBuilder {
                 model.getVariables().add((Variable) res);
             } else if(res instanceof org.openmodelica.crml.model.metamodel.Class) {
                 model.getClasses().add((Class) res);
+            } else if (res instanceof Type) {
+                model.getTypes().add((Type) res);
             } else if (res instanceof org.openmodelica.crml.model.metamodel.Object) {
                 model.getObjects().add((org.openmodelica.crml.model.metamodel.Object)res);
             } else if (res instanceof org.openmodelica.crml.model.metamodel.Operator) {
@@ -101,6 +104,8 @@ public class RootBuilder {
             EObject res = buildres.result();
             if(res instanceof org.openmodelica.crml.model.metamodel.Class) {
                 library.getClasses().add((Class) res);
+            } else if (res instanceof Type) {
+                library.getTypes().add((Type) res);
             } else if (res instanceof org.openmodelica.crml.model.metamodel.Operator) {
                 library.getOperators().add((org.openmodelica.crml.model.metamodel.Operator)res);
             } else {

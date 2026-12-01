@@ -33,6 +33,10 @@ public class VariableBuilder {
         var.setConstant(context.cnst!=null);
 
         var.setExternal(context.is_external!=null);
+        if (context.is_external != null && context.alias() != null) {
+            // is external [bar]; resolved to its Type by UnitBuilder.linkAll.
+            var.setExternalAlias(context.alias().getText());
+        }
 
         TypeReference typeref = (TypeReference) builder.build(context.type(), SingleBuildResult.class).<TypeReference>result();
         var.setDomain(typeref);

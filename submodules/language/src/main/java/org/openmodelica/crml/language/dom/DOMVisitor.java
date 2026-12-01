@@ -21,6 +21,7 @@ import crml.language.grammar.crmlParser.DefinitionContext;
 import crml.language.grammar.crmlParser.ExpContext;
 import crml.language.grammar.crmlParser.OperatorContext;
 import crml.language.grammar.crmlParser.TemplateContext;
+import crml.language.grammar.crmlParser.Type_defContext;
 import crml.language.grammar.crmlParser.TypeContext;
 import crml.language.grammar.crmlParser.UninstantiatedElementContext;
 import crml.language.grammar.crmlParser.Var_defContext;
@@ -31,7 +32,9 @@ import org.openmodelica.crml.language.dom.builders.ExpressionBuilder;
 import org.openmodelica.crml.language.dom.builders.LiftBuilder;
 import org.openmodelica.crml.language.dom.builders.RootBuilder;
 import org.openmodelica.crml.language.dom.builders.TemplateBuilder;
+import org.openmodelica.crml.language.dom.builders.TypeBuilder;
 import org.openmodelica.crml.language.dom.builders.TypeReferenceBuilder;
+import org.openmodelica.crml.language.dom.builders.UnitBuilder;
 import org.openmodelica.crml.language.dom.builders.UserOperatorBuilder;
 import org.openmodelica.crml.language.dom.builders.VariableBuilder;
 import org.openmodelica.crml.language.dom.util.BuildResult;
@@ -42,6 +45,7 @@ import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.SourceMap;
+import org.openmodelica.crml.model.metamodel.ConstantValue;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Sequence;
 
@@ -57,6 +61,8 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
 
     private final RootBuilder root = new RootBuilder(this);
     private final ClassBuilder cls = new ClassBuilder(this);
+    private final TypeBuilder types = new TypeBuilder(this);
+    private final UnitBuilder units = new UnitBuilder(this);
     private final VariableBuilder vars = new VariableBuilder(this);
     private final TypeReferenceBuilder typeref = new TypeReferenceBuilder(this);
     private final ExpressionBuilder exp = new ExpressionBuilder(this);
@@ -245,10 +251,22 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     @Override public BuildResult visitVar_def(Var_defContext c) { return BuildResult.wrap(vars.variable(c)); }
     @Override public BuildResult visitType(TypeContext c) { return BuildResult.wrap(typeref.reference(c)); }
     @Override public BuildResult visitClass_def(Class_defContext c) { return BuildResult.wrap(cls.buildClass(c)); }
+    @Override public BuildResult visitType_def(Type_defContext c) { return BuildResult.wrap(types.buildType(c)); }
     @Override public BuildResult visitExp(ExpContext c) { return BuildResult.wrap(exp.value(c)); }
-    @Override public BuildResult visitConstant(ConstantContext c) { return BuildResult.wrap(cnst.constant(c)); }
+    @Override public BuildResult visitConstant(ConstantContext c) { return BuildResult.wrap(constant(c)); }
     @Override public BuildResult visitOperator(OperatorContext c) { return BuildResult.wrap(userop.get(c)); }
     @Override public BuildResult visitTemplate(TemplateContext c) { return BuildResult.wrap(templates.get(c)); }
+
+    /** A constant, wrapped in a UnitCast if a unit is written after it ({@code 3 [bar]}). */
+    private org.openmodelica.crml.model.metamodel.Value constant(ConstantContext c) {
+        ConstantValue constant = cnst.constant(c);
+        if (constant == null || c.alias() == null) {
+            return constant;
+        }
+        // The cast is recorded at the whole constant; the number, at itself.
+        position(constant, c.number());
+        return units.withUnit(constant, c.alias());
+    }
 
     // Valid CRML that cannot be built yet. Each is reported, so that no part of
     // a model is left out silently; null tells the builder it was given up.

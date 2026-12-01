@@ -36,6 +36,7 @@ public class ExpressionBuilder {
     private final UnaryExpressionBuilder unary;
     private final LiftBuilder lifter;
     private final ConstructorBuilder constructors;
+    private final UnitBuilder units;
 
     
     public ExpressionBuilder(BuildContext builder) { 
@@ -46,6 +47,7 @@ public class ExpressionBuilder {
         this.unary = new UnaryExpressionBuilder(builder);
         this.lifter = new LiftBuilder(builder);
         this.constructors = new ConstructorBuilder(builder);
+        this.units = new UnitBuilder(builder);
     }
 
     public Value value(ExpContext context){
@@ -55,7 +57,12 @@ public class ExpressionBuilder {
 
             SingleBuildResult<?> buildres = builder.build(context.sub_exp().exp(), SingleBuildResult.class);
             unop.setValue(buildres.<Value>result());
-            return unop;
+            if (context.sub_exp().alias() == null) {
+                return unop;
+            }
+            // (e) [bar]: the cast is recorded at the whole expression; the parentheses, at themselves.
+            builder.position(unop, context.sub_exp());
+            return units.withUnit(unop, context.sub_exp().alias());
         } else if(context.constant()!=null){
             SingleBuildResult<?> buildres = builder.build(context.constant(), SingleBuildResult.class);
             return buildres.<Value>result();

@@ -30,6 +30,7 @@ import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.openmodelica.crml.language.dom.DomModification;
 import org.openmodelica.crml.language.dom.UnresolvedLink;
 import org.openmodelica.crml.language.dom.builders.LiftBuilder;
+import org.openmodelica.crml.language.dom.builders.UnitBuilder;
 import org.openmodelica.crml.language.opcall.MixfixParser;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.scope.Resolution.Status;
@@ -350,7 +351,9 @@ public class CrmlWorkspace {
     /**
      * Stage 1: resolves the references queued while building the DOM. Each
      * reference left unresolved is an {@link Kind#UNRESOLVED_REFERENCE} error
-     * at the position of the object holding it.
+     * at the position of the object holding it. Then resolves the unit aliases
+     * ({@code 3 [bar]}) to their types (see {@link UnitBuilder#linkAll}); an
+     * alias left unresolved is reported by the validator.
      *
      * @return what the stage did; null stops the resolution of {@code resource}
      */
@@ -362,6 +365,7 @@ public class CrmlWorkspace {
             for (UnresolvedLink link : unresolved) {
                 report(resource, unresolved(resource, link), diagnostics);
             }
+            UnitBuilder.linkAll(resource.getRoot());
         } catch (RuntimeException | StackOverflowError e) {
             report(resource, CrmlDiagnostic.of(Kind.LINKING, e, resource.location()), diagnostics);
         }
