@@ -13,8 +13,12 @@ connector CRMLClockOutput
                   170},                                                                                                                                                                                                        fillColor={255,255,
                   255},                                                                                                                                                                                                        fillPattern
                 = FillPattern.Solid)}),
-        Documentation(info = "<html>
+        Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <p>
 Connector with one input signal of type Boolean.
 </p>
-</html>"));
+</html>"),
+    version = "1.0");

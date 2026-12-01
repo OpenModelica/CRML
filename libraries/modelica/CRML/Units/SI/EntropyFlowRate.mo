@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type EntropyFlowRate = Real(final quantity = "EntropyFlowRate", final unit = "J/(K.s)");
+type EntropyFlowRate = Real(final quantity = "EntropyFlowRate", final unit = "J/(K.s)") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

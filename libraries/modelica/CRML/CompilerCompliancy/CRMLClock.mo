@@ -9,4 +9,10 @@ record CRMLClock
 
       CRML.ETL.Types.Boolean4 out(start = CRML.ETL.Types.Boolean4.false4);
 
-    end CRMLClock;
+    annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end CRMLClock;

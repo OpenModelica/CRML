@@ -48,5 +48,10 @@ block RandomFailure "Generates failure events depending on repair rates"
         annotation(
           Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Text(extent = {{-56, 132}, {56, 106}}, lineColor = {0, 0, 0}, textString = "%name"), Ellipse(extent = {{60, 10}, {80, -10}}, lineColor = DynamicSelect({235, 235, 235}, if y > 0.5 then {0, 255, 0} else {235, 235, 235}), fillColor = DynamicSelect({235, 235, 235}, if y > 0.5 then {0, 255, 0} else {235, 235, 235}), fillPattern = FillPattern.Solid), Line(points = {{-80, 0}, {40, 0}}, color = {0, 0, 0}), Line(points = {{-70, 40}, {-70, 0}}, color = {0, 0, 0}), Line(points = {{-54, 40}, {-54, 0}}, color = {0, 0, 0}), Line(points = {{-32, 40}, {-32, 0}}, color = {0, 0, 0}), Line(points = {{-20, 40}, {-20, 0}}, color = {0, 0, 0}), Line(points = {{-4, 40}, {-4, 0}}, color = {0, 0, 0}), Line(points = {{26, 40}, {26, 0}}, color = {0, 0, 0}), Line(points = {{-70, 40}, {-54, 40}}, color = {0, 0, 0}), Line(points = {{-32, 40}, {-20, 40}}, color = {0, 0, 0}), Line(points = {{-4, 40}, {26, 40}}, color = {0, 0, 0})}),
           Diagram(coordinateSystem(preserveAspectRatio = false)),
-          experiment(StartTime = 0, StopTime = 1, Tolerance = 1e-6, Interval = 0.002));
+          experiment(StartTime = 0, StopTime = 1, Tolerance = 1e-6, Interval = 0.002),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
       end RandomFailure;

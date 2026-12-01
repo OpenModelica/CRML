@@ -32,7 +32,10 @@ block While "While time locator"
         annotation(
           Icon(coordinateSystem(extent = {{-100, -100}, {100, 100}}, initialScale = 0.1, preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, fillColor = {85, 170, 255}, lineThickness = 5, fillPattern = FillPattern.Solid, borderPattern = BorderPattern.Raised, lineColor = {0, 0, 0}), Rectangle(extent = {{-70, 30}, {70, -52}}, lineColor = {175, 175, 175}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-78, 88}, {76, 40}}, lineColor = {0, 0, 0}, fillColor = {215, 215, 215}, fillPattern = FillPattern.Solid, textString = "while"), Line(points = {{-90, 30}, {-70, 30}, {-70, -52}, {-90, -52}}, color = {0, 0, 0}, visible = not leftBoundaryIncluded), Line(points = {{-50, 30}, {-70, 30}, {-70, -52}, {-50, -52}}, color = {0, 0, 0}, visible = leftBoundaryIncluded), Line(points = {{50, 30}, {70, 30}, {70, -52}, {50, -52}}, color = {0, 0, 0}, visible = rightBoundaryIncluded), Line(points = {{90, 30}, {70, 30}, {70, -52}, {90, -52}}, color = {0, 0, 0}, visible = not rightBoundaryIncluded), Text(extent = {{-40, 2}, {10, -22}}, lineColor = {175, 175, 175}, pattern = LinePattern.Dash, fillColor = {215, 215, 215}, fillPattern = FillPattern.Solid, textString = "%u"), Line(points = {{-50, 10}, {20, 10}}, color = {0, 0, 0}), Line(points = {{-50, -30}, {-50, 10}}, color = {0, 0, 0}), Line(points = {{20, 10}, {20, -30}}, color = {0, 0, 0}), Line(points = {{-52, -30}, {56, -30}}, color = {175, 175, 175}), Line(points = {{40, -30}, {40, 10}}, color = {0, 0, 0}), Line(points = {{52, 10}, {52, -30}}, color = {0, 0, 0}), Line(points = {{40, 10}, {52, 10}}, color = {0, 0, 0})}),
           Diagram(coordinateSystem(extent = {{-100, -100}, {100, 100}}, initialScale = 0.1, preserveAspectRatio = false)),
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Syntax</span></b> </p>
 <blockquote><b>y</b> = <b>While</b>(<b>u </b>= opening_or_closing_event [, <b>tl </b>= master_time_period]); </blockquote>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Description</span></b> </p>
@@ -41,5 +44,6 @@ block While "While time locator"
 <p><span style=\"font-family: MS Shell Dlg 2;\">For more information, refer to the <a href=\"modelica://CRML.ETL.TimeLocators.Periods\">Periods</a> block.</span></p>
 <p><span style=\"font-family: MS Shell Dlg 2;\">While can only be used as the master time locator of a <a href=\"modelica://CRML.ETL.TimeLocators.Periods\">Periods</a> block.</span></p>
 <p><span style=\"font-family: MS Shell Dlg 2;\">The <a href=\"modelica://CRML.TimeLocators.Continuous.Master\">Master</a> block can be used to specify the same master period to all time periods of the same model.</span></p>
-</html>"));
+</html>"),
+    version = "1.0");
       end While;

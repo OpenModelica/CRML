@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type ThermoelectromotiveForce = Real(final quantity = "ThermoelectromotiveForce", final unit = "V");
+type ThermoelectromotiveForce = Real(final quantity = "ThermoelectromotiveForce", final unit = "V") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

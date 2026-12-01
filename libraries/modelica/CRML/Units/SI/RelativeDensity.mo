@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type RelativeDensity = Real(final quantity = "RelativeDensity", final unit = "1", min = 0.0);
+type RelativeDensity = Real(final quantity = "RelativeDensity", final unit = "1", min = 0.0) annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

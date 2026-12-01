@@ -6,4 +6,10 @@ function not3 "Boolean3 not operator"
         output Boolean3 y;
       algorithm
         y := Logical3.TruthTables.not3[Integer(x)];
-      end not3;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end not3;

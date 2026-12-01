@@ -104,5 +104,10 @@ model Probability4
         Diagram(coordinateSystem(preserveAspectRatio = false, extent = {{-120, -100}, {200, 160}}), graphics = {Text(extent = {{-86, -14}, {-44, -22}}, lineColor = {0, 0, 0}, pattern = LinePattern.Dash, fillColor = {210, 210, 210}, fillPattern = FillPattern.Solid, textString = "Unavailability"), Text(extent = {{-34, -62}, {134, -112}}, lineColor = {28, 108, 200}, textString = "While the system is in operation, 
 unvailability should be less of 1 hour in a sliding time period of one month
  with a probability greater than 99 percent."), Text(extent = {{-22, 70}, {22, 62}}, lineColor = {28, 108, 200}, textString = "1 month"), Text(extent = {{-112, 136}, {-68, 128}}, lineColor = {28, 108, 200}, textString = "10 months")}),
-        experiment(StopTime = 50));
+        experiment(StopTime = 50),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
     end Probability4;
