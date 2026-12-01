@@ -86,6 +86,8 @@ reported by `TypeBuilder` as a build error: the model has no place to keep it.
   (`3 'bar'`, dependency `'Units'`), which the grammar does not parse. Decide
   whether that syntax is CRML.
 - [ ] Permanent tests for the builders and rules (the feature tests are temporary).
+  The DOM of the `Units_test` models is reported by `dom.specification.UnitsDomTest`
+  (`build/test_report.html`), which checks only that it builds and links without errors.
 
 ### Code generation (crmlcv2), not started
 Hints, from what the old compiler generated. Each place is tagged

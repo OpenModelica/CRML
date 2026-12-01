@@ -45,9 +45,13 @@ interface Namespace wraps org.openmodelica.crml.model.base.Namespace {
  */
 abstract class NamedEntity {
     /*
-     * Unique identifier of the entity.
+     * Name of the entity. Unique within its namespace, not within the file:
+     * operators, templates, classes and types each declare their own names.
+     * The validator checks this with the scoping rules (NameConflicts).
+     * Deliberately not an EMF id: an id must be unique within the whole
+     * resource, and EMF would also use it as the object's URI fragment.
      */
-    id String name
+    String name
 }
 
 /////////////////////////////
