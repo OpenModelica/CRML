@@ -31,6 +31,11 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 	// type mapping from CRML built-in to Modelica
 	private HashMap<String, String> types_mapping;
 
+	// DOM-UNITS: user-defined types and units are ported to the DOM
+	// (language module): Type, TypeParameter and UnitCast in crml.xcore, built by
+	// TypeBuilder and UnitBuilder, checked by validation.rules.types, with units
+	// inferred by UnitInference. Each DOM-UNITS tag below says where a part went,
+	// or that it is not ported yet; see submodules/language/TYPES_TRACKER.md.
 	private HashMap<String, UserType> user_types;
 
 	private HashMap<String, String> alias_to_user_type;
@@ -317,6 +322,18 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		return value;
 	}
 
+	// DOM-UNITS: ported, except the Modelica output:
+	//   structure (name, partial, parent, parameters, alias) -> TypeBuilder
+	//   'alias' keyword or alias missing                     -> TypeBuilder (build errors)
+	//   partial type with an alias                          -> PartialTypeAlias
+	//   alias brackets                                      -> AliasBrackets
+	//   parent declared before / not found                  -> linker; TypeParent
+	//   rate set to zero                                    -> RateNotZero (literal zero only)
+	//   no SIUnit on a root type                            -> RootTypeHasSIUnit
+	//   SIUnit inherited from the parent                    -> Type.findParameter
+	//   type defined twice                                  -> NameConflicts
+	//   alias defined twice                                 -> AliasResolution
+	//   'type T = Real(quantity, unit, displayUnit)'        -> NOT YET (code generation)
 	@Override
 	public Value visitType_def(crmlParser.Type_defContext ctx) {
 		Value value = null;
@@ -449,6 +466,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		return new Value("type " + name + " = Real(final quantity=" + newType.SIUnit + ", final unit=" + newType.userUnit + ", displayUnit=" + newType.userUnit + ");\n", "Type_Definition");
 	}
 
+	// DOM-UNITS: ported: TypeBuilder builds the parameter;
+	// TypeParameterNames, TypeParameterKinds and TypeParameterBindings check it.
 	@Override
 	public Value visitType_param(crmlParser.Type_paramContext ctx) {
 		// The grammar takes any name and expression; the caller only knows
@@ -611,6 +630,7 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		if (types_mapping.containsKey(var_t))
 			mapped_t = types_mapping.get(var_t);
 		else {
+			// DOM-UNITS: ported: an unknown type is an unresolved reference (linker).
 			if (this.user_types.get(var_t) == null && !isSet) {
 				String errorMessage = "Type declaration '" + Utilities.blue(var_t) + "' has not been defined";
 				Range range = getRange(ctx.type().getStart(), ctx.type().getStop());
@@ -626,6 +646,13 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 			v = visit(ctx.exp());
 		}
 
+		// DOM-UNITS: the alias of the value or after 'is external':
+		//   stored                       -> UnitCast / Variable.externalAlias (UnitBuilder)
+		//   brackets, alias not found    -> AliasBrackets, AliasResolution
+		//   built-in type with an alias  -> NOT YET (e.g. Real x is 3 [bar])
+		//   alias of another type: conversion, or SIUnits differ -> NOT YET (UnitInference, code generation)
+		//   partial type without an alias (instantiation)        -> NOT YET
+		//   value in SI units converted to the declared type     -> NOT YET (code generation)
 		if (v != null && v.aliasInfo != null && v.aliasInfo.alias != null) {
 			alias = v.aliasInfo.alias;
 			aliasCtx = v.aliasInfo.context;
@@ -772,6 +799,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 				left = visit(ctx.left);
 				right = visit(ctx.right);
 				try {
+					// DOM-UNITS: NOT YET: operations on user types (only + and -, SIUnits must
+					// agree, implicit conversion warning); see UnitInference.caseBinaryOperator.
 					Value result = apply_binary_op(op, left, right);
 					if (result.type.contains("implicitConversion:")) {
 						String warningMessage = "Operation implicitly converts '"
@@ -821,6 +850,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		}
 
 		// if the expression is in parenthesis
+		// DOM-UNITS: (e) [alias] is a UnitCast (ExpressionBuilder, UnitBuilder);
+		// the conversion to the alias's type is NOT YET (code generation).
 		if (ctx.sub_exp() != null) {
 			ExpContext exp = ctx.sub_exp().exp();
 			AliasContext aliasCtx = ctx.sub_exp().alias();
@@ -1259,6 +1290,7 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		private Value apply_binary_op(String op, Value left, Value right) {
 			// check if predefined operator maps to Modelica operator
 			
+			// DOM-UNITS: NOT YET: see performOperationOnUserTypes.
 			if (this.user_types.containsKey(left.type) && this.user_types.containsKey(right.type))
 				return performOperationOnUserTypes(op, left.getValue(), left.type, right.getValue(), right.type);
 
@@ -1337,6 +1369,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		if (ctx.string() != null)
 			return new Value(ctx.string().getText(), "String");
 
+		// DOM-UNITS: n [alias] is a UnitCast (DOMVisitor.constant, UnitBuilder);
+		// an unknown alias is reported by AliasResolution.
 		if (ctx.number() != null) {
 			Value v = new Value(ctx.number().getText(), "Undefined", ctx.alias());
 			if (ctx.number().getText().contains("."))
@@ -1385,6 +1419,7 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 
 	}
 
+	// DOM-UNITS: ported: AliasBrackets.
 	private void throwIfAliasBracketMissing(AliasContext ctx) {
 		String alias = ctx.getText();
 		String potential_missing = null;
@@ -1400,6 +1435,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		}
 	}
 
+	// DOM-UNITS: NOT YET: unit conversions (convertValue, convertFromSIUnit,
+	// performOperationOnUserTypes); code generation, see submodules/language/TYPES_TRACKER.md.
 	private Boolean convertValue(Value value, String from, String to) {
 		Double currentVal = Double.parseDouble(value.getValue());
 		UserType fromType = this.user_types.get(from);
