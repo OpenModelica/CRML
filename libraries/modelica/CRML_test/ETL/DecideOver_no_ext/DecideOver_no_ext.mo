@@ -51,5 +51,10 @@ equation
         coordinateSystem(preserveAspectRatio=false,
         extent={{-100,-100},{320,100}},
         initialScale=0.1)),
-    experiment(StopTime=14, __Dymola_Algorithm="Dassl"));
+    experiment(StopTime=14, __Dymola_Algorithm="Dassl"),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end DecideOver_no_ext;

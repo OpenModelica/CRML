@@ -16,5 +16,10 @@ equation
   connect(clockToBoolean.y, e_current_tick) annotation (Line(points={{6.8,0},{
           58,0},{58,0},{110,0}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end ClockCurrentTick;

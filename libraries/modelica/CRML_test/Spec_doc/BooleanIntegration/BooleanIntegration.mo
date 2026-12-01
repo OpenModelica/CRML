@@ -24,5 +24,10 @@ equation
   connect(boolean4Integrator.a, boolean4Constant.y) annotation (Line(points={{
           -11,8},{-26,8},{-26,50},{-39,50}}, color={162,29,33}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end BooleanIntegration;
