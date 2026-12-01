@@ -1,0 +1,90 @@
+package org.openmodelica.crml.model.base;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import org.eclipse.emf.common.util.BasicEList;
+import org.eclipse.emf.common.util.ECollections;
+import org.eclipse.emf.common.util.EList;
+import org.openmodelica.crml.model.metamodel.Type;
+import org.openmodelica.crml.model.metamodel.TypeParameter;
+
+/**
+ * The implementation of the {@link Type} operations of {@code crml.xcore}
+ * that are more than a line, which call these methods.
+ */
+public final class TypeSupport {
+
+    private TypeSupport() {
+    }
+
+    /** See {@link Type#getParameter(String)}: the type's own parameter of that name. */
+    public static TypeParameter parameter(Type type, String name) {
+        for (TypeParameter parameter : type.getParameters()) {
+            if (Objects.equals(name, parameter.getName())) {
+                return parameter;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * See {@link Type#findParameter(String)}: the type's own parameter of that
+     * name, else the nearest one of its ancestors.
+     */
+    public static TypeParameter findParameter(Type type, String name) {
+        TypeParameter own = parameter(type, name);
+        if (own != null) {
+            return own;
+        }
+        for (Type ancestor : ancestors(type)) {
+            TypeParameter inherited = parameter(ancestor, name);
+            if (inherited != null) {
+                return inherited;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * See {@link Type#getAncestors()}: the parents that are types, nearest
+     * first, stopping at a parent that is not a type, at a missing one, or
+     * before a type repeats (a cycle, which the validator reports).
+     */
+    public static EList<Type> ancestors(Type type) {
+        Set<Type> seen = new LinkedHashSet<>();
+        seen.add(type);
+        List<Type> result = new ArrayList<>();
+        Object parent = type.getParent();
+        while (parent instanceof Type && seen.add((Type) parent)) {
+            result.add((Type) parent);
+            parent = ((Type) parent).getParent();
+        }
+        return ECollections.unmodifiableEList(new BasicEList<Type>(result));
+    }
+
+    /**
+     * The name an alias stands for, without the brackets around it:
+     * {@code bar} for {@code [bar]}, and also for {@code bar}, {@code [bar}
+     * and {@code bar]}, whose missing brackets the validator reports.
+     *
+     * @param alias an alias as written in the source; may be null
+     * @return the name, or null if {@code alias} is null
+     */
+    public static String aliasName(String alias) {
+        if (alias == null) {
+            return null;
+        }
+        String name = alias.trim();
+        if (name.startsWith("[")) {
+            name = name.substring(1);
+        }
+        if (name.endsWith("]")) {
+            name = name.substring(0, name.length() - 1);
+        }
+        return name.trim();
+    }
+}

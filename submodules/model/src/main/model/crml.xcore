@@ -12,6 +12,7 @@ package org.openmodelica.crml.model.metamodel
 // classes in org.openmodelica.crml.model.base, which hold the logic.
 import org.openmodelica.crml.model.base.NamespaceSupport
 import org.openmodelica.crml.model.base.OperatorSupport
+import org.openmodelica.crml.model.base.TypeSupport
 import org.openmodelica.crml.model.base.typing.TypeInference
 import org.openmodelica.crml.model.base.typing.SizeInference
 
@@ -81,6 +82,18 @@ class Variable extends Element, OperatorHeaderElement {
     Boolean constant
 
     Boolean collection
+
+    /*
+     * Unit alias written after {@code is external} ({@code is external [bar]}),
+     * as written in the source, brackets included if present. Null if none.
+     */
+    String externalAlias
+    /*
+     * The {@link Type} whose {@link Type#getAlias() alias} is
+     * {@link #getExternalAlias() externalAlias}; null until resolved, and if
+     * it does not resolve.
+     */
+    refers Type externalUnit
 
     /*
      * Declared type of the variable: its {@link #getDomain() domain}, as a
@@ -635,6 +648,71 @@ class Class extends Domain, NamedEntity, Namespace {
 }
 
 /*
+ * User-defined type: a {@link Domain} of real values with a unit
+ * ({@code type PressureBar is Pressure (userUnit = "bar", rate = 1.e5) alias [bar];}).
+ * Declared in a {@link Library} or a {@link Model}, not in a {@link Class}.
+ * Its value in SI units is {@code rate * u + offset}, where {@code u} is the
+ * value in user units.
+ */
+class Type extends Domain, NamedEntity {
+    /*
+     * Type this type is based on, from {@code is}. Null for a type based on
+     * the built-in {@code Quantity}, and if the name does not resolve. A
+     * {@link Domain} rather than a {@link Type} so that a {@link Class} named
+     * there resolves, and the validator can report it.
+     */
+    refers Domain parent
+
+    /*
+     * Alias of the type, used as a unit after values ({@code 3 [bar]}), as
+     * written in the source after {@code alias}: brackets included if present.
+     * Null if the type declares none.
+     */
+    String alias
+
+    /*
+     * Parameters of the type, in source order: {@code SIUnit}, {@code userUnit},
+     * {@code rate}, {@code offset} and {@code u}. The names and values are
+     * checked by the validator, not by the grammar.
+     */
+    contains TypeParameter[] parameters
+
+    /*
+     * The parameter of the given name declared by this type, ignoring its
+     * parents; null if it has none.
+     */
+    op TypeParameter getParameter(String name) {
+        TypeSupport.parameter(this, name)
+    }
+
+    /*
+     * The parameter of the given name: this type's own, else the nearest one
+     * declared by its {@link #getParent() parents}; null if none declares it.
+     */
+    op TypeParameter findParameter(String name) {
+        TypeSupport.findParameter(this, name)
+    }
+
+    /*
+     * The parent, if it is a {@link Type}, then its parent, and so on,
+     * stopping before a type would repeat.
+     */
+    op Type[] getAncestors() {
+        TypeSupport.ancestors(this)
+    }
+}
+
+/*
+ * Parameter of a {@link Type} ({@code SIUnit = "Pa"}, {@code rate = 1.e5}).
+ */
+class TypeParameter extends NamedEntity {
+    /*
+     * Value of the parameter.
+     */
+    contains Value value
+}
+
+/*
  * Set of objects of a {@link Class}.
  * Not used yet.
  */
@@ -660,6 +738,10 @@ class Library extends NamedEntity, Namespace {
      */
     contains Class[] classes
     /*
+     * Types declared in the library.
+     */
+    contains Type[] types
+    /*
      * Operators and templates declared in the library.
      */
     contains Operator[] operators
@@ -668,7 +750,7 @@ class Library extends NamedEntity, Namespace {
 
     /*
      * Members declared by the library: its {@link #getClasses() classes},
-     * then its {@link #getOperators() operators}.
+     * {@link #getTypes() types}, then its {@link #getOperators() operators}.
      */
     op NamedEntity[] getOwnedMembers() {
         NamespaceSupport.ownedMembers(this)
@@ -686,6 +768,13 @@ class Library extends NamedEntity, Namespace {
      */
     op Class[] getAllClasses() {
         NamespaceSupport.allClasses(this)
+    }
+    /*
+     * Types of the library, then those of its dependencies that it does not
+     * redeclare.
+     */
+    op Type[] getAllTypes() {
+        NamespaceSupport.allTypes(this)
     }
     /*
      * Operators of the library, then those of its dependencies that it does
@@ -1013,6 +1102,27 @@ class ConstructorValue extends Value {
      */
     contains Value value
 
+}
+
+/*
+ * Value with a unit written after it: a number ({@code 3 [bar]}) or a
+ * sub-expression ({@code (P1 + P2) [bar]}). The value is in the units of the
+ * {@link Type} the alias names.
+ */
+class UnitCast extends Value {
+    /*
+     * The value the unit is written after.
+     */
+    contains Value value
+    /*
+     * The alias as written in the source, brackets included if present.
+     */
+    String alias
+    /*
+     * The {@link Type} whose {@link Type#getAlias() alias} is
+     * {@link #getAlias() alias}; null until resolved, and if it does not resolve.
+     */
+    refers Type unit
 }
 
 /*

@@ -19,6 +19,7 @@ import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.Operator;
+import org.openmodelica.crml.model.metamodel.Type;
 import org.openmodelica.crml.model.metamodel.Variable;
 
 /**
@@ -56,10 +57,11 @@ public final class NamespaceSupport {
         return unmodifiable(cls.getVariables());
     }
 
-    /** The classes, then the operators of a library. */
+    /** The classes, the types, then the operators of a library. */
     public static EList<NamedEntity> ownedMembers(Library library) {
         List<NamedEntity> members = new ArrayList<>();
         members.addAll(library.getClasses());
+        members.addAll(library.getTypes());
         members.addAll(library.getOperators());
         return unmodifiable(members);
     }
@@ -230,6 +232,11 @@ public final class NamespaceSupport {
     /** The classes of a library, then those of its dependencies that it does not redeclare. */
     public static EList<Class> allClasses(Library library) {
         return ofType(library.getMembers(), Class.class);
+    }
+
+    /** The types of a library, then those of its dependencies that it does not redeclare. */
+    public static EList<Type> allTypes(Library library) {
+        return ofType(library.getMembers(), Type.class);
     }
 
     /** The operators of a library, then those of its dependencies that it does not redeclare. */
