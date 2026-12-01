@@ -15,6 +15,7 @@ import org.openmodelica.crml.model.base.OperatorSupport
 import org.openmodelica.crml.model.base.TypeSupport
 import org.openmodelica.crml.model.base.typing.TypeInference
 import org.openmodelica.crml.model.base.typing.SizeInference
+import org.openmodelica.crml.model.base.typing.UnitInference
 
 /*
  * Inferred type of a {@link Value}: a base type and whether it is a single
@@ -22,6 +23,13 @@ import org.openmodelica.crml.model.base.typing.SizeInference
  * {@code org.openmodelica.crml.model.base.typing.ValueType}.
  */
 type ValueType wraps org.openmodelica.crml.model.base.typing.ValueType
+
+/*
+ * Inferred unit of a {@link Value}: the {@link Type} its number is expressed
+ * in, or unknown. Defined in Java, not an EMF object; see
+ * {@code org.openmodelica.crml.model.base.typing.Unit}.
+ */
+type Unit wraps org.openmodelica.crml.model.base.typing.Unit
 
 /*
  * CRML element that declares names: a {@link Class}, a {@link Library} (and
@@ -942,6 +950,16 @@ abstract class Value {
     }
 
     /*
+     * Unit of the value: the {@link Type} its number is expressed in, from a
+     * unit written after it ({@code 3 [bar]}) or the declared type of a
+     * variable. {@code Unit.UNKNOWN} if it cannot be inferred, which is the
+     * case for most expressions for now. Computed on every call.
+     */
+    op Unit inferUnit() {
+        UnitInference.infer(this)
+    }
+
+    /*
      * True if the value is a set of values.
      */
     op Boolean isCollection() {
@@ -1267,7 +1285,8 @@ class SequenceKeyword extends Sequence {
 abstract class TypeReference {
     /*
      * The type this reference names, as a single value.
-     * {@code ValueType.UNKNOWN} for a user-defined type, which is not supported yet.
+     * {@code Real} for a user-defined {@link Type}; {@code ValueType.UNKNOWN}
+     * for a {@link Class}, which is not supported yet.
      */
     op ValueType toType() {
         TypeInference.toType(this)

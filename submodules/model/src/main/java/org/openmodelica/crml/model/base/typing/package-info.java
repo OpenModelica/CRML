@@ -3,7 +3,10 @@
  * {@code Value.inferSize()}, {@code TypeReference.toType()} and
  * {@code Variable.declaredType()} of {@code crml.xcore} call
  * {@link org.openmodelica.crml.model.base.typing.TypeInference} and
- * {@link org.openmodelica.crml.model.base.typing.SizeInference}.
+ * {@link org.openmodelica.crml.model.base.typing.SizeInference}, and
+ * {@code Value.inferUnit()} calls
+ * {@link org.openmodelica.crml.model.base.typing.UnitInference}, whose result
+ * is a {@link org.openmodelica.crml.model.base.typing.Unit}.
  *
  * <p>A type is a {@link org.openmodelica.crml.model.base.typing.ValueType}: a
  * {@link org.openmodelica.crml.model.base.typing.BaseType} and a
