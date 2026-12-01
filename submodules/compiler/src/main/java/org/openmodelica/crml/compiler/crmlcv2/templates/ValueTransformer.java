@@ -68,6 +68,11 @@ public final class ValueTransformer implements Modelica {
             }
             return ref(variable.getName());
         }
+        // TODO(units): a UnitCast (3 [bar], (e) [bar]) converts its value to the declared
+        // type through SI units, si = rate * u + offset, u = (si - offset) / rate:
+        // binary(BinaryOperatorKind.ADD, binary(BinaryOperatorKind.MUL, real(rate), v), real(offset))
+        // with v = transform(ctx, cast.getValue()). Until then it falls through to
+        // 'not supported' below. See submodules/language/TYPES_TRACKER.md, Code generation.
         if (value instanceof IfValue) {
             return transformIf(ctx, (IfValue) value);
         }

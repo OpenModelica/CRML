@@ -38,6 +38,11 @@ public final class VariableTransformer implements Modelica {
         }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
 
+        // TODO(units): an external variable with a unit (is external [bar], see
+        // Variable.getExternalUnit) is given in that unit; convert it to the declared
+        // type like a UnitCast (ValueTransformer). If types map to Real (no Modelica
+        // type), add the unit here: declaration.getModifications().add(mod("unit", string(...)))
+        // after the declaration is built. See submodules/language/TYPES_TRACKER.md, Code generation.
         Expression binding = null;
         if (variable.getDefinition() != null && !ValueTransformer.isDeclarationOnly(variable.getDefinition())) {
             try {
