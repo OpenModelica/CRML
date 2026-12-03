@@ -63,7 +63,7 @@ public final class SetTransformer implements Modelica {
     public Reference<ClassDefinition> elementType(Set<?> set) {
         for (Object element : set.getElements()) {
             if (element instanceof Value) {
-                BuiltinType elementType = ((Value) element).inferType().getBuiltinType();
+                BuiltinType elementType = ((Value) element).getInferredType().getBuiltinType();
                 if (elementType != null) {
                     return transformer.types().builtinReference(elementType);
                 }

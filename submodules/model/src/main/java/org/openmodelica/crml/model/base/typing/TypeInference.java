@@ -38,8 +38,9 @@ import org.openmodelica.crml.model.metamodel.VariableReference;
 import org.openmodelica.crml.model.metamodel.util.CRMLSwitch;
 
 /**
- * The implementation of {@code Value.inferType()}, {@code TypeReference.toType()}
- * and {@code Variable.declaredType()} of {@code crml.xcore}.
+ * Computes the derived features {@code Value.inferredType},
+ * {@code TypeReference.valueType} and {@code Variable.declaredType} of
+ * {@code crml.xcore}.
  *
  * <p>Inference is bottom-up and grounded in what the model states: the kind
  * of a constant, the declared domain of a variable, the declared result type

@@ -110,7 +110,7 @@ public final class VariableTransformer implements Modelica {
         if (definition instanceof Set<?>) {
             return SetTransformer.sizeOf((Set<?>) definition);
         }
-        return definition == null ? null : definition.inferSize();
+        return definition == null ? null : definition.getInferredSize();
     }
 
     /**

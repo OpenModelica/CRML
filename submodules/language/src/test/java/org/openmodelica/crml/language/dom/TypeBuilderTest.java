@@ -83,7 +83,7 @@ class TypeBuilderTest {
         UnitCast p3 = (UnitCast) variable(r, "P3").getDefinition();
         assertSame(bar, p3.getUnit());
         assertEquals(BuiltinUnaryOperatorKind.SUBEXPRESSION, ((UnaryOperator) p3.getValue()).getOptype());
-        assertSame(bar, p3.inferUnit().getType());
+        assertSame(bar, p3.getInferredUnit().getType());
 
         Variable p8 = variable(r, "P8");
         assertTrue(p8.getExternal());

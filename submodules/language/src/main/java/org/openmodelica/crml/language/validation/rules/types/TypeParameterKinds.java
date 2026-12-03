@@ -38,7 +38,7 @@ public class TypeParameterKinds extends ValidationRule<TypeParameter> {
         if (parameter.getValue() == null) {
             return true;
         }
-        ValueType type = parameter.getValue().inferType();
+        ValueType type = parameter.getValue().getInferredType();
         if (type.isUnknown()) {
             return true;
         }

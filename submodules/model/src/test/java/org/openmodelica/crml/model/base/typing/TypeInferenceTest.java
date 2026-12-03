@@ -51,7 +51,7 @@ import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.testutil.ReportedTest;
 
 /**
- * {@code Value.inferType()} and {@code Value.inferSize()} on models built with
+ * {@code Value.getInferredType()} and {@code Value.getInferredSize()} on models built with
  * the EMF factory.
  *
  * <p>The expected types and sizes are written out by hand from the CRML
@@ -272,8 +272,8 @@ public class TypeInferenceTest extends ReportedTest {
     void infers(String expression, Function<Fixture, Value> build, ValueType expectedType, Integer expectedSize) {
         Value value = build.apply(new Fixture());
 
-        ValueType inferredType = value.inferType();
-        Integer inferredSize = value.inferSize();
+        ValueType inferredType = value.getInferredType();
+        Integer inferredSize = value.getInferredSize();
         emit(new InferenceReport(expression, expectedType, inferredType, expectedSize, inferredSize), "Inference");
 
         assertEquals(expectedType, inferredType, "type of " + expression);
@@ -289,23 +289,23 @@ public class TypeInferenceTest extends ReportedTest {
     void typeReferences() {
         IndirectTypeReference indirect = Crml.F.createIndirectTypeReference();
         indirect.setReferredType(Crml.builtin(INTEGER));
-        assertEquals(single(INTEGER), indirect.toType(), "an indirect reference to Integer");
+        assertEquals(single(INTEGER), indirect.getValueType(), "an indirect reference to Integer");
 
         IndirectTypeReference loop = Crml.F.createIndirectTypeReference();
         loop.setReferredType(loop);
-        assertEquals(UNKNOWN, loop.toType(), "a cycle of indirect references");
+        assertEquals(UNKNOWN, loop.getValueType(), "a cycle of indirect references");
 
         UserTypereference user = Crml.F.createUserTypereference();
         user.setDomain(Crml.F.createClass());
-        assertEquals(UNKNOWN, user.toType(), "a class type is not supported yet");
+        assertEquals(UNKNOWN, user.getValueType(), "a class type is not supported yet");
     }
 
     @Test
     void declaredTypes() {
         Fixture f = new Fixture();
-        assertEquals(single(REAL), f.x.declaredType());
-        assertEquals(setOf(INTEGER), f.xs.declaredType());
-        assertEquals(UNKNOWN, f.u.declaredType());
+        assertEquals(single(REAL), f.x.getDeclaredType());
+        assertEquals(setOf(INTEGER), f.xs.getDeclaredType());
+        assertEquals(UNKNOWN, f.u.getDeclaredType());
     }
 
     @Test

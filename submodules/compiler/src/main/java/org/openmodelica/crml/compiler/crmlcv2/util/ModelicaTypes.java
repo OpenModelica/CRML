@@ -17,8 +17,8 @@ import org.openmodelica.crml.modelica.metamodel.Reference;
  * How a CRML type becomes a Modelica type.
  *
  * <p>Only the mapping lives here. What type a CRML value has is the model's
- * business: {@code Value#inferType()}, {@code TypeReference#toType()} and
- * {@code Variable#declaredType()}.
+ * business: {@code Value#getInferredType()}, {@code TypeReference#getValueType()} and
+ * {@code Variable#getDeclaredType()}.
  */
 public final class ModelicaTypes implements Modelica {
 

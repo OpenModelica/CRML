@@ -1,10 +1,10 @@
 /**
- * Type inference for CRML values: {@code Value.inferType()},
- * {@code Value.inferSize()}, {@code TypeReference.toType()} and
- * {@code Variable.declaredType()} of {@code crml.xcore} call
- * {@link org.openmodelica.crml.model.base.typing.TypeInference} and
- * {@link org.openmodelica.crml.model.base.typing.SizeInference}, and
- * {@code Value.inferUnit()} calls
+ * Type inference for CRML values: the derived features {@code inferredType},
+ * {@code inferredSize} and {@code inferredUnit} of {@code Value},
+ * {@code valueType} of {@code TypeReference} and {@code declaredType} of
+ * {@code Variable} in {@code crml.xcore} are computed by
+ * {@link org.openmodelica.crml.model.base.typing.TypeInference},
+ * {@link org.openmodelica.crml.model.base.typing.SizeInference} and
  * {@link org.openmodelica.crml.model.base.typing.UnitInference}, whose result
  * is a {@link org.openmodelica.crml.model.base.typing.Unit}.
  *
@@ -14,8 +14,9 @@
  * {@code UNKNOWN}. It is plain Java, not an EMF object, so it never takes part
  * in containment. The size of a set is not part of its type.
  *
- * <p>Inference is pure: it computes from the current model on every call, and
- * reports nothing. Errors and incompatibilities are the validator's, which can
+ * <p>Inference is pure: it computes from the stored features of the current
+ * model on every call, keeps no state between calls, and reports nothing, as
+ * derived features must (see {@code crml.xcore}). Errors and incompatibilities are the validator's, which can
  * reuse the operator rules of
  * {@link org.openmodelica.crml.model.base.typing.operators}.
  */

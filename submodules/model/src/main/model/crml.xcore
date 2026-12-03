@@ -10,6 +10,13 @@ package org.openmodelica.crml.model.metamodel
 
 // Operations are one-line calls to static methods of hand-written Java
 // classes in org.openmodelica.crml.model.base, which hold the logic.
+//
+// Derived features (derived: transient and volatile, never stored) are
+// computed on every read, from features that are stored only: no cache and no
+// state outside the model. EMF sends no notification for a derived feature;
+// the notifications of the stored features it is computed from are all a
+// client (an editor, an incremental query engine) needs to recompute it. A
+// value that needs arguments, or that changes the model, stays an operation.
 import org.openmodelica.crml.model.base.NamespaceSupport
 import org.openmodelica.crml.model.base.OperatorSupport
 import org.openmodelica.crml.model.base.TypeSupport
@@ -110,8 +117,9 @@ class Variable extends Element, OperatorHeaderElement {
     /*
      * Declared type of the variable: its {@link #getDomain() domain}, as a
      * set if the variable is a {@link #getCollection() collection}.
+     * Derived from {@code domain} and {@code collection}.
      */
-    op ValueType declaredType() {
+    derived ValueType declaredType get {
         TypeInference.declaredType(this)
     }
 }
@@ -366,9 +374,10 @@ class BinaryOperator extends Operator, Value, Liftable {
 
     /*
      * True if the operator has no left operand and folds a set
-     * ({@code and ({a, b})}).
+     * ({@code and ({a, b})}). Derived from {@code lhs} and the
+     * {@link Value#isCollection() collection} of {@code rhs}.
      */
-    op Boolean isAggregator() {
+    derived boolean aggregator get {
         getLhs() === null && getRhs() !== null && getRhs().isCollection()
     }
 
@@ -707,9 +716,9 @@ class Type extends Domain, NamedEntity {
 
     /*
      * The parent, if it is a {@link Type}, then its parent, and so on,
-     * stopping before a type would repeat.
+     * stopping before a type would repeat. Derived from {@code parent}.
      */
-    op Type[] getAncestors() {
+    refers derived Type[] ancestors get {
         TypeSupport.ancestors(this)
     }
 }
@@ -938,18 +947,21 @@ abstract class Value {
     /*
      * Type of the value, inferred from the constants, the declared domains of
      * variables and the declared result types of operators it is built from.
-     * {@code ValueType.UNKNOWN} if it cannot be inferred. Computed on every call.
+     * {@code ValueType.UNKNOWN} if it cannot be inferred. Derived from the
+     * value and what it refers to (variables, operators, types), never from
+     * the definition of a variable.
      */
-    op ValueType inferType() {
+    derived ValueType inferredType get {
         TypeInference.infer(this)
     }
 
     /*
      * Maximum number of elements of the value, known before the model runs:
      * 1 for a single value, 50 for a Periods, the number of elements for a set.
-     * Null if it cannot be computed.
+     * Null if it cannot be computed. Derived from the value and what it refers
+     * to, including the definitions of the collection variables it refers to.
      */
-    op Integer inferSize() {
+    derived Integer inferredSize get {
         SizeInference.infer(this)
     }
 
@@ -957,17 +969,19 @@ abstract class Value {
      * Unit of the value: the {@link Type} its number is expressed in, from a
      * unit written after it ({@code 3 [bar]}) or the declared type of a
      * variable. {@code Unit.UNKNOWN} if it cannot be inferred, which is the
-     * case for most expressions for now. Computed on every call.
+     * case for most expressions for now. Derived from the value and what it
+     * refers to.
      */
-    op Unit inferUnit() {
+    derived Unit inferredUnit get {
         UnitInference.infer(this)
     }
 
     /*
-     * True if the value is a set of values.
+     * True if the value is a set of values: its
+     * {@link #getInferredType() inferred type} is a set.
      */
-    op Boolean isCollection() {
-        inferType().isSet()
+    derived boolean collection get {
+        getInferredType().isSet()
     }
 }
 
@@ -1290,9 +1304,10 @@ abstract class TypeReference {
     /*
      * The type this reference names, as a single value.
      * {@code Real} for a user-defined {@link Type}; {@code ValueType.UNKNOWN}
-     * for a {@link Class}, which is not supported yet.
+     * for a {@link Class}, which is not supported yet. Derived from the
+     * reference (and the references it refers to).
      */
-    op ValueType toType() {
+    derived ValueType valueType get {
         TypeInference.toType(this)
     }
 }

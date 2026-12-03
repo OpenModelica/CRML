@@ -25,7 +25,7 @@ model BasicUnit is {
 | Model: `Type` (partial, parent, alias, parameters), `TypeParameter`, `UnitCast`, `Variable.externalAlias`/`externalUnit`, `Library.types` | `model/src/main/model/crml.xcore`, `model/.../base/TypeSupport.java` |
 | Types are members of libraries and models (not of classes), of kind `TYPE`; name lookup and `NameConflicts` see them | `model/.../base/NamespaceSupport.java`, `MemberKind.java` |
 | A `Type` is a `Real` for type inference; a `UnitCast` of a number is a `Real` | `model/.../base/typing/TypeInference.java` |
-| `Value.inferUnit()` skeleton: `UnitCast` and references to variables of a `Type`; everything else unknown | `model/.../base/typing/Unit.java`, `UnitInference.java` |
+| `Value.getInferredUnit()` skeleton: `UnitCast` and references to variables of a `Type`; everything else unknown | `model/.../base/typing/Unit.java`, `UnitInference.java` |
 | DOM: types, parameters, unit casts, external aliases; aliases resolved after linking (stage 1) | `dom/builders/TypeBuilder.java`, `UnitBuilder.java`, `DOMVisitor.java`, `workspace/CrmlWorkspace.java` |
 | Validation (codes 5 to 13) | `validation/rules/types/` |
 
@@ -57,7 +57,7 @@ reported by `TypeBuilder` as a build error: the model has no place to keep it.
   is not reported. The old compiler did ("Cannot instantiate partial type").
 - [ ] **A value's unit against the declared type**: `Pressure P7 is 3 [K];`
   (K is not a Pressure) and `Real x is 3 [bar]` (built-in type with an alias)
-  are not reported. Needs `inferUnit()` and the type hierarchy.
+  are not reported. Needs `getInferredUnit()` and the type hierarchy.
 - [ ] **Unit inference** beyond the two direct cases (`UnitInference`):
   constants (no unit vs unknown: `Unit` cannot tell them apart yet), `-`/`+`
   and sub-expressions keep the unit, `+`/`-` need the same SI unit (the old

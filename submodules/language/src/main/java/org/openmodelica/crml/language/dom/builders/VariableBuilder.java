@@ -67,7 +67,7 @@ public class VariableBuilder {
         if (context.type() != null && context.type().isset != null) {
             return true;
         }
-        boolean periods = var.getDomain() != null && var.getDomain().toType().isSingle(BuiltinType.PERIODS);
+        boolean periods = var.getDomain() != null && var.getDomain().getValueType().isSingle(BuiltinType.PERIODS);
         return var.getDefinition() instanceof Set<?> && !periods;
     }
 }

@@ -8,9 +8,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.eclipse.emf.common.util.BasicEList;
-import org.eclipse.emf.common.util.ECollections;
 import org.eclipse.emf.common.util.EList;
+import org.eclipse.emf.ecore.InternalEObject;
+import org.eclipse.emf.ecore.util.EcoreEList;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Type;
 import org.openmodelica.crml.model.metamodel.TypeParameter;
 
@@ -75,9 +76,11 @@ public final class TypeSupport {
     }
 
     /**
-     * See {@link Type#getAncestors()}: the parents that are types, nearest
+     * {@link Type#getAncestors()}: the parents that are types, nearest
      * first, stopping at a parent that is not a type, at a missing one, or
-     * before a type repeats (a cycle, which the validator reports).
+     * before a type repeats (a cycle, which the validator reports). An
+     * unmodifiable list of the {@code ancestors} feature of {@code type}, as
+     * EMF expects of a derived reference.
      */
     public static EList<Type> ancestors(Type type) {
         Set<Type> seen = new LinkedHashSet<>();
@@ -88,7 +91,8 @@ public final class TypeSupport {
             result.add((Type) parent);
             parent = ((Type) parent).getParent();
         }
-        return ECollections.unmodifiableEList(new BasicEList<Type>(result));
+        return new EcoreEList.UnmodifiableEList<>((InternalEObject) type, CRMLPackage.Literals.TYPE__ANCESTORS,
+            result.size(), result.toArray());
     }
 
     /**

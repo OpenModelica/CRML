@@ -13,7 +13,7 @@ import org.openmodelica.crml.model.metamodel.VariableReference;
 import org.openmodelica.crml.model.metamodel.util.CRMLSwitch;
 
 /**
- * The implementation of {@code Value.inferUnit()} of {@code crml.xcore}.
+ * Computes the derived feature {@code Value.inferredUnit} of {@code crml.xcore}.
  *
  * <p>A skeleton: only the units the model states directly are inferred, the
  * unit written after a value ({@code 3 [bar]}) and the declared type of a
