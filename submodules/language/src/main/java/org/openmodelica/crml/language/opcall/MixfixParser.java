@@ -155,12 +155,25 @@ public class MixfixParser {
                     // Recurse into the arguments, which may themselves be calls.
                     perform(value);
                 } else {
-                    // Unresolved: keep walking the sequence itself so nested
-                    // values still get their chance.
-                    perform(content);
+                    // Unresolved: the operands may still hold calls of their
+                    // own. The rest of the chain is not an expression: a tail
+                    // such as 'neg' y in x 'foo' 'neg' y must not be parsed
+                    // (and set into the chain) as a call.
+                    performOperands((Sequence) content);
                 }
             } else {
                 perform(content);
+            }
+        }
+    }
+
+    /** {@link #perform} on each operand of the chain that starts at {@code sequence}. */
+    private void performOperands(Sequence sequence) {
+        for (Sequence element = sequence; element != null; element = element.getNext()) {
+            if (element instanceof SequenceValue) {
+                // An operand is never a Sequence itself: the builder merges
+                // adjacent chains into one.
+                perform(((SequenceValue) element).getValue());
             }
         }
     }
