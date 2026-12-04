@@ -749,9 +749,15 @@ class PowerClass {
 class Library extends NamedEntity, Namespace {
     //contains Element[] elements // TODO derived maybe?
     /*
-     * Libraries and models that this one is built upon ({@code L union}).
+     * Libraries and models that this one is a union with ({@code L union};
+     * {@code flatten { A, B } union} gives one per name), in the order they
+     * are written (a {@link Model} is a {@link Library}). For a root built
+     * from text, the names as written are in the source map of its file (in
+     * the language module, as the names of this reference), and the
+     * workspace sets the list to the roots of those names: a name that no
+     * single file declares is left out.
      */
-    contains Dependency[] superlibs
+    refers Library[] superlibs
     // TODO: A library can contain domain extensions
     // TODO: A library can contain domain specializations
     /*
@@ -1383,32 +1389,4 @@ class UserTypereference extends TypeReference {
      * The referred type.
      */
     refers Domain domain
-}
-
-//////////////////
-// Dependencies //
-//////////////////
-
-/*
- * Dependency of a {@link Library} on another library or model.
- */
-abstract class Dependency {
-
-}
-
-/*
- * Dependency on a library or model by its declared name, as written in the
- * header ({@code L union}; {@code flatten { A, B } union} gives one per name).
- */
-class LibraryDependency extends Dependency {
-    /*
-     * The declared name of the library or model depended on.
-     */
-    String name
-    /*
-     * The library or model of that name (a {@link Model} is a
-     * {@link Library}); null until the workspace binds it, and left null if
-     * no single file that builds declares the name.
-     */
-    refers Library library
 }

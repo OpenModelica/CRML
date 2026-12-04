@@ -13,9 +13,7 @@ import org.eclipse.emf.common.util.EList;
 import org.eclipse.emf.ecore.EObject;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.CustomOperator;
-import org.openmodelica.crml.model.metamodel.Dependency;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.Operator;
@@ -95,18 +93,9 @@ public final class NamespaceSupport {
         return unmodifiable(bases);
     }
 
-    /** The libraries and models a root depends on, unbound dependencies left out. */
+    /** The libraries and models a root depends on: its {@code superlibs}. */
     public static EList<Namespace> baseNamespaces(Library library) {
-        List<Namespace> bases = new ArrayList<>();
-        for (Dependency dependency : library.getSuperlibs()) {
-            if (dependency instanceof LibraryDependency) {
-                Library bound = ((LibraryDependency) dependency).getLibrary();
-                if (bound != null) {
-                    bases.add(bound);
-                }
-            }
-        }
-        return unmodifiable(bases);
+        return unmodifiable(new ArrayList<Namespace>(library.getSuperlibs()));
     }
 
     /** None: an operator inherits nothing. */

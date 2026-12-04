@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.opcall.MixfixParser;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.testresources.TestResourcesRoot;
 
@@ -317,10 +319,14 @@ public class CrmlWorkspaceTest {
 
         StageResult.BindResult bind = ws.trace(model).bind;
         assertEquals(2, bind.dependencies().size());
-        assertSame(logic.getRoot(), bind.dependencies().get(0).getLibrary());
-        assertEquals(RootIndex.Lookup.Status.FOUND, bind.status(bind.dependencies().get(0)));
-        assertNull(bind.dependencies().get(1).getLibrary());
-        assertEquals(RootIndex.Lookup.Status.MISSING, bind.status(bind.dependencies().get(1)));
+        assertEquals("Logic", bind.dependencies().get(0).name());
+        assertSame(logic.getRoot(), bind.dependencies().get(0).library());
+        assertEquals(RootIndex.Lookup.Status.FOUND, bind.dependencies().get(0).status());
+        assertEquals("Missing", bind.dependencies().get(1).name());
+        assertNull(bind.dependencies().get(1).library());
+        assertEquals(RootIndex.Lookup.Status.MISSING, bind.dependencies().get(1).status());
+        assertEquals(Collections.singletonList(logic.getRoot()), ((Library) model.getRoot()).getSuperlibs(),
+            "the missing one is left out");
         assertNull(ws.trace(model).link, "cut after BIND");
         assertEquals(CrmlResource.State.BUILT, model.getState());
     }

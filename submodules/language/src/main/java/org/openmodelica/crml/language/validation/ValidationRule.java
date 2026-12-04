@@ -14,7 +14,8 @@ import org.eclipse.emf.ecore.EStructuralFeature;
  *
  * <p>A rule reports its findings with {@link #error} or {@link #warning}, which
  * follow the EMF conventions: the diagnostic's data is the offending object,
- * then the feature at fault (if any), so tools can locate the problem. When the
+ * then the feature at fault (if any), then any other objects involved, so
+ * tools can locate the problem. When the
  * caller passes no {@link DiagnosticChain}, nothing is reported and only the
  * returned verdict counts.
  *
@@ -82,17 +83,35 @@ public abstract class ValidationRule<T extends EObject> {
         return false;
     }
 
+    /**
+     * Reports an error on {@code object.feature}, naming the objects
+     * {@code related} to it in the data after the feature, e.g. the element
+     * of a many-valued reference at fault; returns false.
+     */
+    protected boolean error(DiagnosticChain diagnostics, String message, EObject object, EStructuralFeature feature,
+            Object... related) {
+        report(diagnostics, Diagnostic.ERROR, message, object, feature, related);
+        return false;
+    }
+
     /** Reports a warning on {@code object} (and {@code feature}, if not null); returns true. */
     protected boolean warning(DiagnosticChain diagnostics, String message, EObject object, EStructuralFeature feature) {
         report(diagnostics, Diagnostic.WARNING, message, object, feature);
         return true;
     }
 
-    private void report(DiagnosticChain diagnostics, int severity, String message, EObject object, EStructuralFeature feature) {
+    private void report(DiagnosticChain diagnostics, int severity, String message, EObject object, EStructuralFeature feature,
+            Object... related) {
         if (diagnostics == null) {
             return;
         }
         Object[] data = feature == null ? new Object[] { object } : new Object[] { object, feature };
+        if (related.length > 0) {
+            Object[] all = new Object[data.length + related.length];
+            System.arraycopy(data, 0, all, 0, data.length);
+            System.arraycopy(related, 0, all, data.length, related.length);
+            data = all;
+        }
         diagnostics.add(new BasicDiagnostic(severity, CRMLValidator.DIAGNOSTIC_SOURCE, code, message, data));
     }
 }

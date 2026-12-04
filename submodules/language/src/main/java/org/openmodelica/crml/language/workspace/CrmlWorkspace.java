@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,13 +37,13 @@ import org.openmodelica.crml.language.scope.ScopeEntry;
 import org.openmodelica.crml.language.validation.CRMLValidator;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.StageResult.BindResult;
+import org.openmodelica.crml.language.workspace.StageResult.Binding;
 import org.openmodelica.crml.language.workspace.StageResult.CallResult;
 import org.openmodelica.crml.language.workspace.StageResult.LiftResult;
 import org.openmodelica.crml.language.workspace.StageResult.LinkResult;
 import org.openmodelica.crml.model.base.Namespace;
-import org.openmodelica.crml.model.metamodel.Dependency;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.Liftable;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.Sequence;
@@ -259,36 +258,42 @@ public class CrmlWorkspace {
     }
 
     /**
-     * Stage 0: binds each {@link LibraryDependency} of the root to the root
-     * its name is declared by, if exactly one file declares it and it has a
-     * DOM, even a partial one: a dependent then gets what of it could be
-     * built. Others stay unbound. Reporting problems, a broken dependency
-     * included, is left to validation.
+     * Stage 0: sets the {@code superlibs} of the root to the roots its
+     * dependency names (in the source map) are declared by, in order. A name
+     * is bound if exactly one file declares it and it has a DOM, even a
+     * partial one: a dependent then gets what of it could be built. Other
+     * names are left out, and a root named twice is added once. Reporting
+     * problems, a broken dependency included, is left to validation. A root
+     * built in code (no source map) keeps its {@code superlibs}.
      *
      * @return what the stage did; null stops the resolution of {@code resource}
      */
     BindResult bind(CrmlResource resource) {
-        Map<LibraryDependency, RootIndex.Lookup.Status> lookups = new LinkedHashMap<>();
-        for (LibraryDependency dependency : dependencies(resource)) {
-            RootIndex.Lookup lookup = index.lookup(dependency.getName());
-            lookups.put(dependency, lookup.status());
-            EObject root = lookup.root();
-            dependency.setLibrary(root instanceof Library ? (Library) root : null);
+        List<Binding> bindings = new ArrayList<>();
+        if (!(resource.getRoot() instanceof Library) || resource.getSourceMap() == null) {
+            return new BindResult(bindings, Collections.<CrmlDiagnostic>emptyList());
         }
-        return new BindResult(lookups, Collections.<CrmlDiagnostic>emptyList());
+        Library dependent = (Library) resource.getRoot();
+        List<Library> bound = new ArrayList<>();
+        for (String name : resource.getSourceMap().names(dependent, CRMLPackage.Literals.LIBRARY__SUPERLIBS)) {
+            RootIndex.Lookup lookup = index.lookup(name);
+            EObject root = lookup.root();
+            Library library = root instanceof Library && !bound.contains(root) ? (Library) root : null;
+            if (library != null) {
+                bound.add(library);
+            }
+            bindings.add(new Binding(name, lookup.status(), library));
+        }
+        // Not ECollections.setEList: it compares by get(), which would resolve a stale proxy.
+        dependent.getSuperlibs().clear();
+        dependent.getSuperlibs().addAll(bound);
+        return new BindResult(bindings, Collections.<CrmlDiagnostic>emptyList());
     }
 
-    /** The {@link LibraryDependency LibraryDependencies} of the root of {@code resource}. */
-    private static List<LibraryDependency> dependencies(CrmlResource resource) {
-        List<LibraryDependency> result = new ArrayList<>();
-        if (resource.getRoot() instanceof Library) {
-            for (Dependency dependency : ((Library) resource.getRoot()).getSuperlibs()) {
-                if (dependency instanceof LibraryDependency) {
-                    result.add((LibraryDependency) dependency);
-                }
-            }
-        }
-        return result;
+    /** The {@code superlibs} of the root of {@code resource}; empty if it has none. */
+    private static List<Library> dependencies(CrmlResource resource) {
+        return resource.getRoot() instanceof Library
+            ? ((Library) resource.getRoot()).getSuperlibs() : Collections.<Library>emptyList();
     }
 
     /**
@@ -311,9 +316,8 @@ public class CrmlWorkspace {
         if (!visited.add(resource)) {
             return;
         }
-        for (LibraryDependency dependency : dependencies(resource)) {
-            Library library = dependency.getLibrary();
-            Resource file = library == null ? null : library.eResource();
+        for (Library library : dependencies(resource)) {
+            Resource file = library.eResource();
             if (file instanceof CrmlResource) {
                 visit((CrmlResource) file, wanted, visited, ordered);
             }
