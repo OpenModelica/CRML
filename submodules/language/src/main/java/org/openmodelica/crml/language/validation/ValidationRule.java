@@ -1,5 +1,8 @@
 package org.openmodelica.crml.language.validation;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import org.eclipse.emf.common.util.BasicDiagnostic;
@@ -25,14 +28,23 @@ public abstract class ValidationRule<T extends EObject> {
 
     private final Class<T> target;
     private final int code;
+    private final List<Integer> codes;
 
     /**
-     * @param target type of the objects the rule checks; subtypes are checked too
-     * @param code   diagnostic code of the rule, unique among the rules of a validator
+     * @param target     type of the objects the rule checks; subtypes are checked too
+     * @param code       diagnostic code of the rule, unique among the rules of a validator
+     * @param otherCodes further codes, for a rule that reports several kinds of finding
+     *                   (see {@link #error(int, DiagnosticChain, String, EObject, EStructuralFeature)})
      */
-    protected ValidationRule(Class<T> target, int code) {
+    protected ValidationRule(Class<T> target, int code, int... otherCodes) {
         this.target = target;
         this.code = code;
+        List<Integer> all = new ArrayList<>();
+        all.add(code);
+        for (int other : otherCodes) {
+            all.add(other);
+        }
+        this.codes = Collections.unmodifiableList(all);
     }
 
     /** Type of the objects the rule checks. */
@@ -43,6 +55,11 @@ public abstract class ValidationRule<T extends EObject> {
     /** Diagnostic code of the rule, reported in {@link Diagnostic#getCode()}. */
     public int getCode() {
         return code;
+    }
+
+    /** Every code the rule reports: {@link #getCode()}, then the others. */
+    public List<Integer> getCodes() {
+        return codes;
     }
 
     /**
@@ -83,6 +100,13 @@ public abstract class ValidationRule<T extends EObject> {
         return false;
     }
 
+    /** As {@link #error(DiagnosticChain, String, EObject, EStructuralFeature)}, with one of {@link #getCodes()}. */
+    protected boolean error(int code, DiagnosticChain diagnostics, String message, EObject object,
+            EStructuralFeature feature) {
+        report(code, diagnostics, Diagnostic.ERROR, message, object, feature);
+        return false;
+    }
+
     /**
      * Reports an error on {@code object.feature}, naming the objects
      * {@code related} to it in the data after the feature, e.g. the element
@@ -102,6 +126,11 @@ public abstract class ValidationRule<T extends EObject> {
 
     private void report(DiagnosticChain diagnostics, int severity, String message, EObject object, EStructuralFeature feature,
             Object... related) {
+        report(code, diagnostics, severity, message, object, feature, related);
+    }
+
+    private static void report(int code, DiagnosticChain diagnostics, int severity, String message, EObject object,
+            EStructuralFeature feature, Object... related) {
         if (diagnostics == null) {
             return;
         }

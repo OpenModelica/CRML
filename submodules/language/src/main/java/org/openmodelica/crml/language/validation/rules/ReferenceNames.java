@@ -14,6 +14,7 @@ import org.openmodelica.crml.language.dom.util.ScopeResolver;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.scope.ScopeEntry;
 import org.openmodelica.crml.language.validation.ValidationRule;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.SourceMap;
 import org.openmodelica.crml.model.base.Namespace;
@@ -35,11 +36,15 @@ import org.openmodelica.crml.model.metamodel.NamedEntity;
  *     something else;</li>
  * <li>set, and the target was renamed since the file was read (the name in
  *     the source map is not the target's): see {@link Renames};</li>
- * <li>not set, but the name now denotes a declaration: the file was not
- *     resolved again after a change. A name that still denotes nothing is
- *     not reported again: the linker reported it when the file was resolved
- *     (see {@code CrmlWorkspace#link}).</li>
+ * <li>not set: the name denotes nothing ({@link #UNRESOLVED}), several
+ *     declarations ({@link #AMBIGUOUS}), only the declaration it is written
+ *     in ({@link #SELF_REFERENCE}) or only declarations that cannot be used
+ *     here ({@link #INACCESSIBLE}). The linker does not report these: this
+ *     rule is where they are reported. If the name denotes one declaration
+ *     now, the DOM was changed after linking and not linked again.</li>
  * </ul>
+ * Each kind of finding has its code, mapped to a {@link CrmlDiagnostic.Kind}
+ * by {@link #kind(int)}.
  *
  * <p>Not checked here:
  * <ul>
@@ -52,14 +57,22 @@ import org.openmodelica.crml.model.metamodel.NamedEntity;
  * <li>operator calls and unit aliases, which have no name in the source
  *     map;</li>
  * <li>objects built in code, which have no names to check;</li>
- * <li>a file that is not resolved yet (built only, or unlinked): its
- *     references are not linked.</li>
+ * <li>a file that is not linked yet (built only, or unlinked), see
+ *     {@link CrmlResource#isLinked()}: there is nothing to compare.</li>
  * </ul>
  */
 public class ReferenceNames extends ValidationRule<EObject> {
 
-    /** Diagnostic code of the rule. */
+    /** Diagnostic code of the rule: a reference that does not match its name any more. */
     public static final int CODE = 14;
+    /** Code of a name that denotes nothing. */
+    public static final int UNRESOLVED = 15;
+    /** Code of a name that denotes several declarations. */
+    public static final int AMBIGUOUS = 16;
+    /** Code of a name that only denotes the declaration it is written in. */
+    public static final int SELF_REFERENCE = 17;
+    /** Code of a name that only denotes declarations that cannot be used where it is written. */
+    public static final int INACCESSIBLE = 18;
 
     /**
      * Key of the validation context (see
@@ -94,15 +107,27 @@ public class ReferenceNames extends ValidationRule<EObject> {
 
     /** @param renames what to report for a renamed target, unless the context says otherwise */
     public ReferenceNames(Renames renames) {
-        super(EObject.class, CODE);
+        super(EObject.class, CODE, UNRESOLVED, AMBIGUOUS, SELF_REFERENCE, INACCESSIBLE);
         this.renames = renames;
     }
 
-    /** Applies to a traced reference of a file that is resolved: before, there is nothing to compare. */
+    /** The kind of diagnostic a code of this rule stands for; null for a code of another rule. */
+    public static CrmlDiagnostic.Kind kind(int code) {
+        switch (code) {
+            case CODE: return CrmlDiagnostic.Kind.STALE_REFERENCE;
+            case UNRESOLVED: return CrmlDiagnostic.Kind.UNRESOLVED_REFERENCE;
+            case AMBIGUOUS: return CrmlDiagnostic.Kind.AMBIGUOUS_REFERENCE;
+            case SELF_REFERENCE: return CrmlDiagnostic.Kind.SELF_REFERENCE;
+            case INACCESSIBLE: return CrmlDiagnostic.Kind.INACCESSIBLE_REFERENCE;
+            default: return null;
+        }
+    }
+
+    /** Applies to a traced reference of a file that is linked: before, there is nothing to compare. */
     @Override
     public boolean appliesTo(EObject object) {
         Resource resource = object.eResource();
-        if (resource instanceof CrmlResource && ((CrmlResource) resource).needsResolving()) {
+        if (!(resource instanceof CrmlResource) || !((CrmlResource) resource).isLinked()) {
             return false;
         }
         SourceMap map = SourceMap.of(resource);
@@ -138,12 +163,8 @@ public class ReferenceNames extends ValidationRule<EObject> {
             return true;
         }
         if (target == null) {
-            Resolution now = resolver.resolve(host, feature, written, link.options());
-            if (!now.found()) {
-                return true;
-            }
-            return error(diagnostics, "'" + written + "' is not linked, but denotes " + describe(now.target())
-                + " now: resolve the file again", host, feature);
+            return unset(host, feature, written, resolver.resolve(host, feature, written, link.options()),
+                diagnostics);
         }
         if (target.eIsProxy() || target.eResource() == null) {
             return true;
@@ -166,6 +187,60 @@ public class ReferenceNames extends ValidationRule<EObject> {
             + "': the text is out of date";
         return policy == Renames.ERROR ? error(diagnostics, message, host, feature)
             : warning(diagnostics, message, host, feature);
+    }
+
+    /** Reports an unset reference, written {@code written}, by what its name denotes. */
+    private boolean unset(EObject host, EStructuralFeature feature, String written, Resolution resolution,
+            DiagnosticChain diagnostics) {
+        String reference = "'" + written + "' (" + host.eClass().getName() + "." + feature.getName() + ")";
+        switch (resolution.status()) {
+            case FOUND:
+                return error(diagnostics, "'" + written + "' is not linked, but denotes "
+                    + describe(resolution.target()) + " now: resolve the file again", host, feature);
+            case AMBIGUOUS:
+                return error(AMBIGUOUS, diagnostics, "Ambiguous reference " + reference + ", it can denote: "
+                    + candidates(resolution), host, feature);
+            case SELF_REFERENCE:
+                return error(SELF_REFERENCE, diagnostics, "'" + written + "' cannot refer to itself ("
+                    + host.eClass().getName() + "." + feature.getName() + ")", host, feature);
+            case NOT_ACCESSIBLE:
+                return error(INACCESSIBLE, diagnostics, "'" + written + "' cannot be used here: "
+                    + restricted(resolution), host, feature);
+            default:
+                return error(UNRESOLVED, diagnostics, "Unresolved reference " + reference, host, feature);
+        }
+    }
+
+    /**
+     * The declarations of a {@link Resolution.Status#NOT_ACCESSIBLE} resolution, e.g.
+     * "it is the Variable x of M, and of the namespaces around this one,
+     * only constants can be used".
+     */
+    private static String restricted(Resolution resolution) {
+        ScopeEntry first = resolution.candidates().get(0);
+        String in = first.namespace() instanceof NamedEntity ? " of " + ((NamedEntity) first.namespace()).getName() : "";
+        return "it is the " + first.element().eClass().getName() + " " + first.name() + in
+            + ", and " + first.restriction().explanation();
+    }
+
+    /** The candidates of an ambiguous resolution: each with the namespace declaring it and its file name. */
+    private static String candidates(Resolution resolution) {
+        StringBuilder text = new StringBuilder();
+        for (ScopeEntry candidate : resolution.candidates()) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(candidate.element().eClass().getName()).append(' ').append(candidate.name());
+            Namespace declaring = candidate.element().getNamespace();
+            if (declaring instanceof NamedEntity) {
+                text.append(" of ").append(((NamedEntity) declaring).getName());
+            }
+            Resource file = candidate.element().eResource();
+            if (file instanceof CrmlResource) {
+                text.append(" (").append(CrmlDiagnostic.fileName(((CrmlResource) file).location())).append(')');
+            }
+        }
+        return text.toString();
     }
 
     private Renames policy(Map<Object, Object> context) {

@@ -12,6 +12,7 @@ import org.openmodelica.crml.language.workspace.CrmlDiagnostic.LocationStyle;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * One CRML file or text taken through a workspace of its own, up to a given
@@ -60,13 +61,26 @@ public final class DomRun {
     /** The root of the DOM, or null if it was not built. */
     public EObject dom() { return resource.getRoot(); }
 
-    /** All errors of the resource: syntax, DOM building and the stages that ran. */
-    public List<Resource.Diagnostic> errors() { return new ArrayList<>(resource.getErrors()); }
+    /**
+     * The errors of the resource: syntax, DOM building, the stages that ran
+     * and unresolved references. Not the findings of the CRML rules, which a
+     * specification test reports apart, nor the problems of the dependencies:
+     * a file is built alone here.
+     */
+    public List<Resource.Diagnostic> errors() {
+        List<Resource.Diagnostic> errors = new ArrayList<>();
+        for (CrmlDiagnostic error : resource.getDiagnostics(Severity.ERROR)) {
+            if (error.getKind() != CrmlDiagnostic.Kind.VALIDATION && !error.getKind().isDependencyProblem()) {
+                errors.add(error);
+            }
+        }
+        return errors;
+    }
 
     /** The errors as text, one per line and without the file name, for assertion messages. */
     public String errorText() {
         StringBuilder text = new StringBuilder();
-        for (Resource.Diagnostic diagnostic : resource.getErrors()) {
+        for (Resource.Diagnostic diagnostic : errors()) {
             text.append(System.lineSeparator()).append(CrmlDiagnostic.format(diagnostic, LocationStyle.NONE));
         }
         return text.toString();

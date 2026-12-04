@@ -12,6 +12,7 @@ import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Scratch harness for debugging a single CRML model end-to-end.
@@ -59,9 +60,9 @@ public class DebugModelTest {
         System.out.println("--- DOM ---");
         System.out.println(PrettyPrint.prettyPrint(resource.getRoot()));
 
-        if (!resource.getErrors().isEmpty()) {
+        if (!resource.getDiagnostics(Severity.ERROR).isEmpty()) {
             System.out.println("--- Errors ---");
-            for (Resource.Diagnostic error : resource.getErrors()) {
+            for (Resource.Diagnostic error : resource.getDiagnostics(Severity.ERROR)) {
                 System.out.println(error);
                 if (error instanceof CrmlDiagnostic && ((CrmlDiagnostic) error).getCause() != null) {
                     ((CrmlDiagnostic) error).getCause().printStackTrace(System.out);

@@ -19,6 +19,9 @@ import org.openmodelica.crml.language.validation.rules.types.TypeParameterNames;
 import org.openmodelica.crml.language.validation.rules.types.TypeParent;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
+import java.util.stream.Collectors;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 
 /** TEMPORARY: feature test for the type and unit validation rules (step 5); remove after review. */
 class TypeValidationTest {
@@ -131,7 +134,10 @@ class TypeValidationTest {
         CrmlWorkspace ws = new CrmlWorkspace();
         CrmlResource r = ws.load(text);
         ws.resolve();
-        assertTrue(r.getErrors().isEmpty(), () -> "errors before validation: " + r.getErrors());
+        // resolve() validated it too: only what the rules found is expected.
+        List<CrmlDiagnostic> loading = r.getDiagnostics(Severity.ERROR).stream()
+            .filter(d -> d.getKind() != CrmlDiagnostic.Kind.VALIDATION).collect(Collectors.toList());
+        assertTrue(loading.isEmpty(), () -> "errors other than the rules': " + loading);
         List<String> found = new ArrayList<>();
         collect(ws.validate(r), found);
         return found;

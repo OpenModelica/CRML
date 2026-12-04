@@ -41,7 +41,9 @@ public class ValidationWrapper implements CustomHtmlReporter {
 
     static {
         for (ValidationRule<?> rule : CRMLValidator.INSTANCE.getRules()) {
-            RULES.put(rule.getCode(), rule.getClass().getSimpleName());
+            for (int code : rule.getCodes()) {
+                RULES.put(code, rule.getClass().getSimpleName());
+            }
         }
     }
 

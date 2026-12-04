@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Files with syntax or build errors get a partial DOM: what could be built.
@@ -91,7 +92,7 @@ public class PartialDomTest {
             if (r.getRoot() == null) {
                 failures.add(file.getFileName() + ": no DOM");
             }
-            for (Resource.Diagnostic d : r.getErrors()) {
+            for (Resource.Diagnostic d : r.getDiagnostics(Severity.ERROR)) {
                 if (((CrmlDiagnostic) d).getCause() != null) {
                     failures.add(file.getFileName() + ": " + d);
                 }
@@ -101,6 +102,6 @@ public class PartialDomTest {
     }
 
     private static List<Kind> kinds(CrmlResource r) {
-        return r.getErrors().stream().map(d -> ((CrmlDiagnostic) d).getKind()).collect(Collectors.toList());
+        return r.getDiagnostics(Severity.ERROR).stream().map(d -> ((CrmlDiagnostic) d).getKind()).collect(Collectors.toList());
     }
 }

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -19,7 +20,6 @@ import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EStructuralFeature;
-import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.emf.ecore.resource.impl.ResourceImpl;
 import org.openmodelica.crml.language.dom.DOMVisitor;
@@ -36,7 +36,7 @@ import org.openmodelica.crml.model.metamodel.Value;
  * The {@link CrmlWorkspace} links it later, see {@link #getState()}.
  *
  * <p>A file with syntax or build errors still gets a resource ("load as
- * much as possible"): its errors are in {@link #getErrors()}, its
+ * much as possible"): its errors are in {@link #getDiagnostics()}, its
  * {@link #getHeader() header} may be readable, and it has a partial DOM if
  * the parser could recover enough of it: what could not be built is left
  * out (see {@link #isComplete()}). Its {@link #getSourceMap() source map}
@@ -74,6 +74,12 @@ public class CrmlResource extends ResourceImpl {
     private SourceMap sourceMap;
     /** True once the workspace resolved the DOM, complete or partial. */
     private boolean resolved;
+    /** True once the workspace linked the DOM: its references are set, or found to resolve to nothing. */
+    private boolean linked;
+    /** What loading and the stages reported, in order. */
+    private final List<CrmlDiagnostic> reported = new ArrayList<>();
+    /** What the last validation found. */
+    private final List<CrmlDiagnostic> findings = new ArrayList<>();
 
     /**
      * The visitor that built the DOM. It holds the queued link tasks until
@@ -122,14 +128,18 @@ public class CrmlResource extends ResourceImpl {
         parsed = result;
         header = RootHeader.read(parsed.ast());
         boolean syntaxErrors = parsed.syntax().hasErrors();
-        getErrors().addAll(parsed.syntax().errors());
+        for (CrmlDiagnostic error : parsed.syntax().errors()) {
+            report(error);
+        }
 
         // Built from what the parser recovered if there are syntax errors.
         sourceMap = new SourceMap((BufferedTokenStream) parsed.parser().getTokenStream());
         visitor = new DOMVisitor(sourceMap);
         EObject root = visitor.buildRoot(parsed.ast());
         List<CrmlDiagnostic> buildErrors = visitor.takeErrors();
-        getErrors().addAll(buildErrors);
+        for (CrmlDiagnostic error : buildErrors) {
+            report(error);
+        }
         sourceMap.collectHoles(parsed.ast());
         eAdapters().add(sourceMap);
 
@@ -178,6 +188,9 @@ public class CrmlResource extends ResourceImpl {
         header = null;
         visitor = null;
         resolved = false;
+        linked = false;
+        reported.clear();
+        findings.clear();
         if (sourceMap != null) {
             eAdapters().remove(sourceMap);
             sourceMap = null;
@@ -206,6 +219,68 @@ public class CrmlResource extends ResourceImpl {
         return getRoot() != null && !resolved;
     }
 
+    /**
+     * True once the workspace linked the DOM, and until it is unlinked or
+     * loaded again: each reference written as a name is set, or its name
+     * resolves to nothing usable. Validation checks the references then.
+     */
+    public boolean isLinked() { return linked; }
+
+    /** Called by the workspace once the link stage ran without failing. */
+    void markLinked() { linked = true; }
+
+    /**
+     * Every problem of the file, in this order: those reported while loading
+     * (syntax, building) and by the stages of
+     * {@link CrmlWorkspace#resolve()}, then the findings of the last
+     * {@link CrmlWorkspace#validate(CrmlResource) validation}, each at its
+     * position in the text (0:0 if it has none). Errors and warnings alike;
+     * the errors of loading and of the stages are also in
+     * {@link #getErrors()}.
+     */
+    public List<CrmlDiagnostic> getDiagnostics() {
+        List<CrmlDiagnostic> all = new ArrayList<>(reported);
+        all.addAll(findings);
+        return Collections.unmodifiableList(all);
+    }
+
+    /** The {@link #getDiagnostics() diagnostics} of severity {@code severity}. */
+    public List<CrmlDiagnostic> getDiagnostics(CrmlDiagnostic.Severity severity) {
+        List<CrmlDiagnostic> result = new ArrayList<>();
+        for (CrmlDiagnostic diagnostic : getDiagnostics()) {
+            if (diagnostic.getSeverity() == severity) {
+                result.add(diagnostic);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Records a problem found while loading or by a stage: in
+     * {@link #getDiagnostics()}, and in {@link #getErrors()} or
+     * {@link #getWarnings()}.
+     */
+    void report(CrmlDiagnostic diagnostic) {
+        reported.add(diagnostic);
+        (diagnostic.isError() ? getErrors() : getWarnings()).add(diagnostic);
+    }
+
+    /** Replaces the findings of the last validation with {@code found}. */
+    void setFindings(List<CrmlDiagnostic> found) {
+        findings.clear();
+        findings.addAll(found);
+    }
+
+    /** The findings of the last validation; empty if it was not validated since it was loaded or unlinked. */
+    List<CrmlDiagnostic> findings() {
+        return Collections.unmodifiableList(findings);
+    }
+
+    /** What loading and the stages reported, without the findings of validation. */
+    List<CrmlDiagnostic> reported() {
+        return Collections.unmodifiableList(reported);
+    }
+
     /** Where each object of the DOM is in the text; null before loading. */
     public SourceMap getSourceMap() { return sourceMap; }
 
@@ -229,12 +304,12 @@ public class CrmlResource extends ResourceImpl {
         CrmlDiagnostic diagnostic = position == null
             ? new CrmlDiagnostic(kind, message, location(), 0, 0)
             : new CrmlDiagnostic(kind, message, location(), position.getLine(), position.getColumn());
-        for (Resource.Diagnostic existing : getErrors()) {
-            if (existing instanceof CrmlDiagnostic && sameAs((CrmlDiagnostic) existing, diagnostic)) {
-                return (CrmlDiagnostic) existing;
+        for (CrmlDiagnostic existing : reported) {
+            if (sameAs(existing, diagnostic)) {
+                return existing;
             }
         }
-        getErrors().add(diagnostic);
+        report(diagnostic);
         return diagnostic;
     }
 
@@ -292,8 +367,8 @@ public class CrmlResource extends ResourceImpl {
      *     definition, an operator body, ...) is built again from its source,
      *     since operator-call resolution restructured it: what a chain of
      *     keywords and operands means depends on the operators in scope;</li>
-     * <li>the errors of linking, operator calls and lifting are dropped; those
-     *     of parsing and building stay.</li>
+     * <li>the diagnostics of the stages and the findings of validation are
+     *     dropped; those of parsing and building stay.</li>
      * </ul>
      *
      * Afterwards the resource needs resolving again. Call {@link #canUnlink()}
@@ -319,8 +394,13 @@ public class CrmlResource extends ResourceImpl {
         unlinking.takeErrors();
         getErrors().removeIf(error -> error instanceof CrmlDiagnostic
             && !BUILD_KINDS.contains(((CrmlDiagnostic) error).getKind()));
+        getWarnings().removeIf(warning -> warning instanceof CrmlDiagnostic
+            && !BUILD_KINDS.contains(((CrmlDiagnostic) warning).getKind()));
+        reported.removeIf(diagnostic -> !BUILD_KINDS.contains(diagnostic.getKind()));
+        findings.clear();
         visitor = unlinking;
         resolved = false;
+        linked = false;
         if (state == State.RESOLVED) {
             state = State.BUILT;
         }

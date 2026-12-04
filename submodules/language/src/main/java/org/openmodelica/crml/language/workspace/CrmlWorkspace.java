@@ -36,21 +36,18 @@ import org.openmodelica.crml.language.dom.UnresolvedLink;
 import org.openmodelica.crml.language.dom.builders.LiftBuilder;
 import org.openmodelica.crml.language.dom.builders.UnitBuilder;
 import org.openmodelica.crml.language.opcall.MixfixParser;
-import org.openmodelica.crml.language.scope.Resolution;
-import org.openmodelica.crml.language.scope.Resolution.Status;
-import org.openmodelica.crml.language.scope.ScopeEntry;
 import org.openmodelica.crml.language.validation.CRMLValidator;
+import org.openmodelica.crml.language.validation.RuleRunner;
+import org.openmodelica.crml.language.validation.rules.ReferenceNames;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.StageResult.BindResult;
 import org.openmodelica.crml.language.workspace.StageResult.Binding;
 import org.openmodelica.crml.language.workspace.StageResult.CallResult;
 import org.openmodelica.crml.language.workspace.StageResult.LiftResult;
 import org.openmodelica.crml.language.workspace.StageResult.LinkResult;
-import org.openmodelica.crml.model.base.Namespace;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Liftable;
-import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.Sequence;
 
 /**
@@ -493,13 +490,18 @@ public class CrmlWorkspace {
      * <li>the roots are ordered dependencies first, so a model is linked after
      *     the libraries it uses (cycles are cut, load order breaks ties);</li>
      * <li>per root, in that order: {@link #link}, {@link #operatorParser},
-     *     {@link #resolveOperatorCalls} and {@link #lift}.</li>
+     *     {@link #resolveOperatorCalls} and {@link #lift};</li>
+     * <li>every root of the first steps is checked: the problems of its
+     *     dependencies and the findings of the CRML rules, unresolved
+     *     references included, are recorded in its
+     *     {@link CrmlResource#getDiagnostics()}. This is
+     *     {@link #validate(CrmlResource)} without EMF's own constraints, which
+     *     the web build cannot run.</li>
      * </ol>
      *
      * <p>A stage that fails reports its problems as diagnostics of the
      * resource (no exception), and the next stages still run ("load as much
-     * as possible"). Dependency problems are not reported here but by
-     * {@link #validate(CrmlResource)}.
+     * as possible").
      */
     public void resolve() {
         List<CrmlResource> bound = new ArrayList<>();
@@ -508,8 +510,13 @@ public class CrmlWorkspace {
                 bound.add(resource);
             }
         }
-        for (CrmlResource resource : dependenciesFirst(bound)) {
+        List<CrmlResource> ordered = dependenciesFirst(bound);
+        for (CrmlResource resource : ordered) {
             resolve(resource);
+        }
+        // After all of them: a rule may look into the resources a file depends on.
+        for (CrmlResource resource : ordered) {
+            recordFindings(resource);
         }
     }
 
@@ -609,11 +616,13 @@ public class CrmlWorkspace {
     }
 
     /**
-     * Stage 1: resolves the references queued while building the DOM. Each
-     * reference left unresolved is an {@link Kind#UNRESOLVED_REFERENCE} error
-     * at the position of the object holding it. Then resolves the unit aliases
-     * ({@code 3 [bar]}) to their types (see {@link UnitBuilder#linkAll}); an
-     * alias left unresolved is reported by the validator.
+     * Stage 1: resolves the references queued while building the DOM, then
+     * the unit aliases ({@code 3 [bar]}) to their types (see
+     * {@link UnitBuilder#linkAll}). A reference or alias left unresolved is
+     * not reported here but by validation ({@code ReferenceNames},
+     * {@code AliasResolution}), which {@link #resolve()} runs at the end; the
+     * stage result lists the unresolved references. Only a failure of the
+     * stage itself is reported.
      *
      * @return what the stage did; null stops the resolution of {@code resource}
      */
@@ -622,77 +631,12 @@ public class CrmlWorkspace {
         List<UnresolvedLink> unresolved = new ArrayList<>();
         try {
             unresolved = resource.getVisitor().link();
-            for (UnresolvedLink link : unresolved) {
-                report(resource, unresolved(resource, link), diagnostics);
-            }
             UnitBuilder.linkAll(resource.getRoot());
+            resource.markLinked();
         } catch (RuntimeException | StackOverflowError e) {
             report(resource, CrmlDiagnostic.of(Kind.LINKING, e, resource.location()), diagnostics);
         }
         return new LinkResult(unresolved, diagnostics);
-    }
-
-    /**
-     * The diagnostic for a reference that was not linked, at the position of
-     * the object holding it: not found, ambiguous (with the candidates), a
-     * self-reference, or not accessible (with the reason).
-     */
-    private static CrmlDiagnostic unresolved(CrmlResource resource, UnresolvedLink link) {
-        Resolution resolution = link.resolution();
-        Status status = resolution == null ? Status.NOT_FOUND : resolution.status();
-        Kind kind;
-        String message;
-        switch (status) {
-            case AMBIGUOUS:
-                kind = Kind.AMBIGUOUS_REFERENCE;
-                message = "Ambiguous reference " + link + ", it can denote: " + candidates(resolution);
-                break;
-            case SELF_REFERENCE:
-                kind = Kind.SELF_REFERENCE;
-                message = "'" + link.id() + "' cannot refer to itself (" + link.host().eClass().getName()
-                    + "." + link.feature().getName() + ")";
-                break;
-            case NOT_ACCESSIBLE:
-                kind = Kind.INACCESSIBLE_REFERENCE;
-                message = "'" + link.id() + "' cannot be used here: " + restricted(resolution);
-                break;
-            default:
-                kind = Kind.UNRESOLVED_REFERENCE;
-                message = "Unresolved reference " + link;
-        }
-        return resource.getVisitor().diagnosticAt(link.host(), kind, message, null);
-    }
-
-    /**
-     * The declarations of a {@link Status#NOT_ACCESSIBLE} resolution, e.g.
-     * "it is the Variable x of M, and of the namespaces around this one,
-     * only constants can be used".
-     */
-    private static String restricted(Resolution resolution) {
-        ScopeEntry first = resolution.candidates().get(0);
-        String in = first.namespace() instanceof NamedEntity ? " of " + ((NamedEntity) first.namespace()).getName() : "";
-        return "it is the " + first.element().eClass().getName() + " " + first.name() + in
-            + ", and " + first.restriction().explanation();
-    }
-
-    /** The candidates of an ambiguous resolution: each with the namespace declaring it and its file name. */
-    private static String candidates(Resolution resolution) {
-        StringBuilder text = new StringBuilder();
-        for (ScopeEntry candidate : resolution.candidates()) {
-            if (text.length() > 0) {
-                text.append(", ");
-            }
-            text.append(candidate.element().eClass().getName()).append(' ').append(candidate.name());
-            Namespace declaring = candidate.element().getNamespace();
-            if (declaring instanceof NamedEntity) {
-                text.append(" of ").append(((NamedEntity) declaring).getName());
-            }
-            Resource file = candidate.element().eResource();
-            if (file instanceof CrmlResource) {
-                text.append(" (").append(CrmlDiagnostic.fileName(((CrmlResource) file).location())).append(')');
-            }
-        }
-        return text.toString();
     }
 
     /**
@@ -763,9 +707,9 @@ public class CrmlWorkspace {
         return new LiftResult(linked, diagnostics);
     }
 
-    /** Adds {@code diagnostic} to the errors of {@code resource} and to {@code stage}. */
+    /** Reports {@code diagnostic} on {@code resource} (see {@link CrmlResource#report}) and adds it to {@code stage}. */
     private static void report(CrmlResource resource, CrmlDiagnostic diagnostic, List<CrmlDiagnostic> stage) {
-        resource.getErrors().add(diagnostic);
+        resource.report(diagnostic);
         stage.add(diagnostic);
     }
 
@@ -786,47 +730,109 @@ public class CrmlWorkspace {
     }
 
     /**
-     * Validates {@code root}: the errors and warnings collected on its
-     * resource while loading and linking, an error for each problem of its
-     * dependencies (missing, broken, ambiguous, cyclic, a library depending
-     * on a model), then the CRML validation rules. The errors of the
-     * dependencies themselves are not included; they are reported when the
-     * dependency is validated.
+     * Validates {@code root}. For the root of a {@link CrmlResource}, as
+     * {@link #validate(CrmlResource)}; for any other object, the diagnostics
+     * of its resource (if any) and the CRML validation rules, nothing stored.
      */
     public Diagnostic validate(EObject root) {
+        Resource resource = root.eResource();
+        if (resource instanceof CrmlResource && ((CrmlResource) resource).getRoot() == root) {
+            return validate((CrmlResource) resource);
+        }
         BasicDiagnostic result = new BasicDiagnostic(CRMLValidator.DIAGNOSTIC_SOURCE, 0,
             "Validation of " + root, new Object[] { root });
-        Resource resource = root.eResource();
-        if (resource != null) {
-            addAll(result, resource.getErrors(), Diagnostic.ERROR);
-            addAll(result, resource.getWarnings(), Diagnostic.WARNING);
-        }
         if (resource instanceof CrmlResource) {
-            addAll(result, dependencyProblems((CrmlResource) resource), Diagnostic.ERROR);
+            addAll(result, ((CrmlResource) resource).getDiagnostics());
         }
         result.add(CRMLValidator.validate(root));
         return result;
     }
 
     /**
-     * Validates one resource: the errors and warnings collected while loading
-     * and linking it, the problems of its dependencies (as for
-     * {@link #validate(EObject)}), then, if it has a root, the CRML validation
-     * rules. Unlike
-     * {@link #validate(EObject)}, this also works for a file that has no DOM,
-     * e.g. because of syntax errors.
+     * Validates one resource and records the findings in it, replacing those
+     * of its last validation (see {@link CrmlResource#getDiagnostics()}):
+     * <ul>
+     * <li>the problems of its dependencies (missing, broken, ambiguous,
+     *     cyclic, a library depending on a model), read from the header, so
+     *     also for a file that has no DOM. The errors of the dependencies
+     *     themselves are not included; they are reported when the dependency
+     *     is validated;</li>
+     * <li>if it has a root, the CRML validation rules, unresolved references
+     *     included. Each finding is placed where the object it is about was
+     *     built from (see {@link SourcePosition}), or at 0:0 if it has no
+     *     position.</li>
+     * </ul>
+     * {@link #resolve()} records the same findings for every resource it
+     * resolved, except those of EMF's own constraints (multiplicities,
+     * unresolved proxies, dangling references), which only this method
+     * checks. So it is needed after changing a DOM in code, or to check those
+     * constraints.
+     *
+     * @return everything the resource reports: the diagnostics of loading and
+     *         of the stages, each wrapped with itself as its data, the
+     *         dependency problems likewise, then the result of the rules as
+     *         EMF reports it
      */
     public Diagnostic validate(CrmlResource resource) {
         BasicDiagnostic result = new BasicDiagnostic(CRMLValidator.DIAGNOSTIC_SOURCE, 0,
             "Validation of " + resource.getURI(), new Object[] { resource });
-        addAll(result, resource.getErrors(), Diagnostic.ERROR);
-        addAll(result, resource.getWarnings(), Diagnostic.WARNING);
-        addAll(result, dependencyProblems(resource), Diagnostic.ERROR);
+        addAll(result, resource.reported());
+        List<CrmlDiagnostic> findings = new ArrayList<>(dependencyProblems(resource));
+        addAll(result, findings);
         EObject root = resource.getRoot();
         if (root != null) {
-            result.add(CRMLValidator.validate(root));
+            Diagnostic rules = CRMLValidator.validate(root);
+            result.add(rules);
+            locate(rules, resource, findings);
         }
+        resource.setFindings(findings);
         return result;
+    }
+
+    /**
+     * Records in {@code resource} the problems of its dependencies and what
+     * the CRML rules find, as {@link #validate(CrmlResource)} does but without
+     * EMF's own constraints (see {@link RuleRunner}).
+     */
+    private void recordFindings(CrmlResource resource) {
+        List<CrmlDiagnostic> findings = new ArrayList<>(dependencyProblems(resource));
+        EObject root = resource.getRoot();
+        if (root != null) {
+            locate(RuleRunner.check(root), resource, findings);
+        }
+        resource.setFindings(findings);
+    }
+
+    /**
+     * Adds a {@link CrmlDiagnostic} to {@code found} for each finding of
+     * {@code diagnostic} (its leaves that are not OK), at the position of the
+     * object it is about, 0:0 if that has none.
+     */
+    private static void locate(Diagnostic diagnostic, CrmlResource resource, List<CrmlDiagnostic> found) {
+        if (!diagnostic.getChildren().isEmpty()) {
+            for (Diagnostic child : diagnostic.getChildren()) {
+                locate(child, resource, found);
+            }
+            return;
+        }
+        if (diagnostic.getSeverity() == Diagnostic.OK) {
+            return;
+        }
+        List<?> data = diagnostic.getData();
+        Object subject = data.isEmpty() ? null : data.get(0);
+        SourcePosition at = subject instanceof EObject ? SourcePosition.of((EObject) subject) : null;
+        Kind kind = CRMLValidator.DIAGNOSTIC_SOURCE.equals(diagnostic.getSource())
+            ? ReferenceNames.kind(diagnostic.getCode()) : null;
+        found.add(new CrmlDiagnostic(kind == null ? Kind.VALIDATION : kind, severity(diagnostic.getSeverity()),
+            diagnostic.getMessage(), at == null ? resource.location() : at.getLocation(),
+            at == null ? 0 : at.getLine(), at == null ? 0 : at.getColumn(), diagnostic.getException(), data));
+    }
+
+    private static CrmlDiagnostic.Severity severity(int severity) {
+        if ((severity & Diagnostic.ERROR) != 0 || (severity & Diagnostic.CANCEL) != 0) {
+            return CrmlDiagnostic.Severity.ERROR;
+        }
+        return (severity & Diagnostic.WARNING) != 0 ? CrmlDiagnostic.Severity.WARNING : CrmlDiagnostic.Severity.INFO;
     }
 
     /**
@@ -915,10 +921,13 @@ public class CrmlWorkspace {
         return text.toString();
     }
 
-    private static void addAll(BasicDiagnostic target, List<? extends Resource.Diagnostic> source, int severity) {
-        for (Resource.Diagnostic diagnostic : source) {
-            Throwable cause = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getCause() : null;
+    /** Adds each of {@code source} to {@code target}, wrapped with itself (and its cause, if any) as its data. */
+    private static void addAll(BasicDiagnostic target, List<CrmlDiagnostic> source) {
+        for (CrmlDiagnostic diagnostic : source) {
+            Throwable cause = diagnostic.getCause();
             Object[] data = cause == null ? new Object[] { diagnostic } : new Object[] { diagnostic, cause };
+            int severity = diagnostic.getSeverity() == CrmlDiagnostic.Severity.ERROR ? Diagnostic.ERROR
+                : diagnostic.getSeverity() == CrmlDiagnostic.Severity.WARNING ? Diagnostic.WARNING : Diagnostic.INFO;
             target.add(new BasicDiagnostic(severity, CRMLValidator.DIAGNOSTIC_SOURCE, 0, diagnostic.toString(), data));
         }
     }

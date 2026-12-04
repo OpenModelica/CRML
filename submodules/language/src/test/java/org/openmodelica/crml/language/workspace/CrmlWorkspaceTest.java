@@ -24,6 +24,7 @@ import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * The single-resource behaviour of {@link CrmlWorkspace}: loading from files
@@ -50,7 +51,7 @@ public class CrmlWorkspaceTest {
         ws.resolve();
 
         assertEquals(CrmlResource.State.RESOLVED, r.getState());
-        assertTrue(r.getErrors().isEmpty(), () -> "errors: " + r.getErrors());
+        assertTrue(r.getDiagnostics(Severity.ERROR).isEmpty(), () -> "errors: " + r.getDiagnostics(Severity.ERROR));
         InspectingWorkspace.Trace trace = ws.trace(r);
         assertTrue(trace.link.unresolved().isEmpty());
         assertNotNull(trace.parser);
@@ -112,8 +113,8 @@ public class CrmlWorkspaceTest {
         assertEquals(1, ws.trace(r).link.unresolved().size());
         assertEquals("undefinedName", ws.trace(r).link.unresolved().get(0).id());
         assertEquals("[UNRESOLVED_REFERENCE]", kinds(r));
-        assertEquals(ws.trace(r).link.diagnostics(), r.getErrors());
-        CrmlDiagnostic error = (CrmlDiagnostic) r.getErrors().get(0);
+        assertTrue(ws.trace(r).link.diagnostics().isEmpty(), "reported by validation, not by the link stage");
+        CrmlDiagnostic error = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
         assertEquals(2, error.getLine(), () -> "at the reference: " + error);
         assertEquals(13, error.getColumn(), () -> "at the reference: " + error);
         assertEquals(Diagnostic.ERROR, ws.validate(r).getSeverity());
@@ -133,7 +134,7 @@ public class CrmlWorkspaceTest {
         ws.resolve();
 
         assertEquals("[OPERATOR_CALL]", kinds(r));
-        CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getErrors().get(0);
+        CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
         assertTrue(diagnostic.getMessage().startsWith("Ambiguous operator call"), diagnostic.getMessage());
         assertEquals(5, diagnostic.getLine());
         assertNull(diagnostic.getCause(), "an error in the model, not an exception");
@@ -158,19 +159,19 @@ public class CrmlWorkspaceTest {
         ws.resolve();
 
         assertEquals("[OPERATOR_CALL, OPERATOR_CALL, OPERATOR_CALL]", kinds(r));
-        assertEquals(ws.trace(r).calls.diagnostics(), r.getErrors());
+        assertEquals(ws.trace(r).calls.diagnostics(), r.getDiagnostics(Severity.ERROR));
         int[][] positions = { { 3, 13 }, { 4, 15 }, { 5, 13 } };
         for (int i = 0; i < positions.length; i++) {
-            CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getErrors().get(i);
+            CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(i);
             assertTrue(diagnostic.getMessage().startsWith("Unresolved operator call"), diagnostic.getMessage());
             assertEquals(positions[i][0], diagnostic.getLine(), () -> "at the first element: " + diagnostic);
             assertEquals(positions[i][1], diagnostic.getColumn(), () -> "at the first element: " + diagnostic);
             assertNull(diagnostic.getCause(), "an error in the model, not an exception");
         }
         assertEquals("Unresolved operator call _ 'nope' _: no operator in scope matches it",
-            r.getErrors().get(0).getMessage());
+            r.getDiagnostics(Severity.ERROR).get(0).getMessage());
         assertEquals("Unresolved operator call 'nope' _: no operator in scope matches it",
-            r.getErrors().get(1).getMessage());
+            r.getDiagnostics(Severity.ERROR).get(1).getMessage());
         // The calls stay Sequences, and the later stages still ran.
         assertEquals(3, ws.trace(r).calls.unresolved().size());
         assertNotNull(ws.trace(r).lift);
@@ -196,7 +197,7 @@ public class CrmlWorkspaceTest {
         ws.resolve();
 
         assertEquals("[OPERATOR_CALL]", kinds(r));
-        CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getErrors().get(0);
+        CrmlDiagnostic diagnostic = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
         assertSame(thrown, diagnostic.getCause());
         assertSame(diagnostic, ws.trace(r).calls.diagnostics().get(0));
         // The later stages still ran.
@@ -211,7 +212,7 @@ public class CrmlWorkspaceTest {
         CrmlWorkspace ws = new CrmlWorkspace();
         CrmlResource r = ws.load(URI.createURI("inline:/S.crml"), "model M is {\nBoolean ;\n};");
 
-        CrmlDiagnostic error = (CrmlDiagnostic) r.getErrors().get(0);
+        CrmlDiagnostic error = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
         assertEquals(Kind.SYNTAX, error.getKind());
         assertEquals("inline:/S.crml", error.getLocation());
         assertEquals(2, error.getLine());
@@ -224,10 +225,10 @@ public class CrmlWorkspaceTest {
         CrmlWorkspace ws = new CrmlWorkspace();
         CrmlResource r = ws.load(URI.createURI("inline:/P.crml"), "\n  package P is {\n};");
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, r.getState(), () -> "errors: " + r.getErrors());
+        assertEquals(CrmlResource.State.BUILD_FAILED, r.getState(), () -> "errors: " + r.getDiagnostics(Severity.ERROR));
         assertNull(r.getRoot());
         assertEquals("[DOM_BUILD]", kinds(r));
-        CrmlDiagnostic error = (CrmlDiagnostic) r.getErrors().get(0);
+        CrmlDiagnostic error = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
         assertEquals("inline:/P.crml", error.getLocation());
         assertEquals(2, error.getLine());
         assertEquals(2, error.getColumn());
@@ -261,7 +262,7 @@ public class CrmlWorkspaceTest {
 
         assertSame(first, second);
         assertEquals(CrmlResource.State.BUILT, second.getState());
-        assertTrue(second.getErrors().isEmpty());
+        assertTrue(second.getDiagnostics(Severity.ERROR).isEmpty());
         assertEquals(1, ws.resources().size());
         assertEquals(RootIndex.Lookup.Status.FOUND, ws.getIndex().lookup("M").status());
     }
@@ -292,6 +293,8 @@ public class CrmlWorkspaceTest {
         assertEquals(CrmlResource.State.SYNTAX_ERRORS, library.getState());
         assertTrue(model.getErrors().stream().noneMatch(d -> ((CrmlDiagnostic) d).getKind() == Kind.BROKEN_DEPENDENCY),
             "a broken dependency is a validation error, not a load error");
+        assertEquals(1, model.getDiagnostics(Severity.ERROR).stream()
+            .filter(d -> d.getKind() == Kind.BROKEN_DEPENDENCY).count(), "found by the validation resolve() ran");
         List<String> messages = new ArrayList<>();
         for (Diagnostic child : ws.validate(model).getChildren()) {
             messages.add(child.getMessage());
@@ -423,8 +426,10 @@ public class CrmlWorkspaceTest {
         return problems.toString();
     }
 
+    /** The kinds of the errors of {@code r}, without the findings of the CRML rules (tested elsewhere). */
     private static String kinds(CrmlResource r) {
-        return r.getErrors().stream()
+        return r.getDiagnostics(Severity.ERROR).stream()
+            .filter(d -> d.getKind() != Kind.VALIDATION)
             .map(d -> ((CrmlDiagnostic) d).getKind())
             .map(Kind::name)
             .collect(Collectors.toList())

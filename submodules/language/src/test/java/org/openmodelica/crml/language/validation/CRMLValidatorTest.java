@@ -16,6 +16,7 @@ import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.CustomOperator;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /** {@link CRMLValidator} on models built from CRML text. */
 public class CRMLValidatorTest {
@@ -24,7 +25,7 @@ public class CRMLValidatorTest {
     private static EObject build(String body) {
         CrmlResource resource = new CrmlWorkspace().load("model M is {\n" + body + "\n};");
         assertFalse(resource.getParsed().syntax().hasErrors(), "syntax errors: " + resource.getParsed().syntax().errors());
-        assertTrue(resource.getErrors().isEmpty(), () -> "errors: " + resource.getErrors());
+        assertTrue(resource.getDiagnostics(Severity.ERROR).isEmpty(), () -> "errors: " + resource.getDiagnostics(Severity.ERROR));
         return resource.getRoot();
     }
 

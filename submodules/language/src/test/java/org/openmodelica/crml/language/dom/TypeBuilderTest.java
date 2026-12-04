@@ -25,6 +25,8 @@ import org.openmodelica.crml.model.metamodel.UnaryOperator;
 import org.openmodelica.crml.model.metamodel.UnitCast;
 import org.openmodelica.crml.model.metamodel.UserTypereference;
 import org.openmodelica.crml.model.metamodel.Variable;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 
 /** TEMPORARY: feature test for building types and units (step 4); remove after review. */
 class TypeBuilderTest {
@@ -144,8 +146,10 @@ class TypeBuilderTest {
         return r;
     }
 
+    /** The errors, without the findings of the CRML rules (their tests are elsewhere). */
     private static String errors(CrmlResource r) {
-        return r.getErrors().stream().map(Object::toString).collect(Collectors.toList()).toString();
+        return r.getDiagnostics(Severity.ERROR).stream().filter(d -> d.getKind() != CrmlDiagnostic.Kind.VALIDATION)
+            .map(Object::toString).collect(Collectors.toList()).toString();
     }
 
     private static Type type(CrmlResource r, String name) {

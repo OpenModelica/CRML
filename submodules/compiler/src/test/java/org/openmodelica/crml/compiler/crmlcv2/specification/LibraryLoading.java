@@ -49,6 +49,7 @@ import org.openmodelica.crml.testutil.constraints.ConstraintFile;
 import org.openmodelica.crml.testutil.constraints.ConstraintResult;
 import org.openmodelica.crml.testutil.constraints.ConstraintTable;
 import org.openmodelica.crml.util.NaturalCompare;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Translation of models that depend on libraries in other files: the cases of
@@ -223,7 +224,7 @@ public class LibraryLoading extends ReportedTest {
      * library itself is still complete.
      */
     private static boolean hasLoadingErrors(CrmlResource library) {
-        for (Resource.Diagnostic error : library.getErrors()) {
+        for (Resource.Diagnostic error : library.getDiagnostics(Severity.ERROR)) {
             if (!(error instanceof CrmlDiagnostic) || ((CrmlDiagnostic) error).getKind() != CrmlDiagnostic.Kind.TRANSLATION) {
                 return true;
             }
@@ -255,8 +256,8 @@ public class LibraryLoading extends ReportedTest {
             if (resource.getRoot() != null) {
                 emit(ObjectModelWrapper.of(resource.getRoot()), file + ": DOM");
             }
-            if (!resource.getErrors().isEmpty()) {
-                emit(ResourceDiagnosticsWrapper.of(resource.getErrors()), file + ": errors");
+            if (!resource.getDiagnostics(Severity.ERROR).isEmpty()) {
+                emit(ResourceDiagnosticsWrapper.of(resource.getDiagnostics(Severity.ERROR)), file + ": errors");
             }
         }
         for (Map.Entry<String, CrmlFrontEnd> entry : runs.entrySet()) {
