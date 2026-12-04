@@ -24,6 +24,21 @@ public class VariableBuilder {
         this.constructors = new ConstructorBuilder(builder);
     }
 
+    /**
+     * The definition of the variable declared by {@code context}; null if it
+     * has none or it cannot be built (the variable is still declared). In
+     * constructor form, {@code T o (x = e, ...)} is {@code T o is new T (x = e, ...)}:
+     * that value is made from the type and the arguments, and has no node of
+     * its own in the source map.
+     */
+    public Value definition(Var_defContext context) {
+        if (context.arg_list() != null) {
+            return constructors.get(context.type(), context.arg_list());
+        }
+        SingleBuildResult<?> definition = builder.buildPart(context.exp(), SingleBuildResult.class);
+        return definition == null ? null : definition.<Value>result();
+    }
+
     public Variable variable(Var_defContext context){
         //TODO: what is fixed qualifier?
         Variable var = factory.createVariable();
@@ -41,15 +56,9 @@ public class VariableBuilder {
         TypeReference typeref = (TypeReference) builder.build(context.type(), SingleBuildResult.class).<TypeReference>result();
         var.setDomain(typeref);
 
-        if (context.arg_list() != null) {
-            // T o (x = e, ...) is T o is new T (x = e, ...).
-            var.setDefinition(constructors.get(context.type(), context.arg_list()));
-        } else {
-            // Left out if it cannot be built: the variable is still declared.
-            SingleBuildResult<?> definition = builder.buildPart(context.exp(), SingleBuildResult.class);
-            if(definition != null){
-                var.setDefinition(definition.<Value>result());
-            }
+        Value definition = definition(context);
+        if (definition != null) {
+            var.setDefinition(definition);
         }
 
         var.setCollection(isCollection(context, var));

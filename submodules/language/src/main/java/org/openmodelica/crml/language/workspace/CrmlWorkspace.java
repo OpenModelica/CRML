@@ -9,8 +9,10 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,10 +24,13 @@ import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.common.util.Diagnostic;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EReference;
+import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.resource.ResourceSet;
 import org.eclipse.emf.ecore.resource.impl.ResourceSetImpl;
 import org.eclipse.emf.ecore.util.EcoreUtil;
+import org.eclipse.emf.ecore.util.InternalEList;
 import org.openmodelica.crml.language.dom.DomModification;
 import org.openmodelica.crml.language.dom.UnresolvedLink;
 import org.openmodelica.crml.language.dom.builders.LiftBuilder;
@@ -141,6 +146,9 @@ public class CrmlWorkspace {
                 resourceSet.getResources().remove(resource);
                 throw e;
             }
+            index.add(resource);
+            // A name declared by a new file can bind a dependency that was missing.
+            invalidate(linkedDependents(declaredNames(resource), identitySetOf(resource)), null, new Changes());
         }
         index.add(resource);
         return resource;
@@ -148,18 +156,51 @@ public class CrmlWorkspace {
 
     /**
      * Loads CRML text that is not read from a file, e.g. an editor buffer or
-     * a test model. If a resource with this URI is already loaded, it is
-     * unloaded and loaded again from {@code content}; objects of other
-     * resources that refer into it then point to proxies, so its dependents
-     * have to be loaded again as well.
+     * a test model; see {@link #reload(URI, String)}.
      *
      * @param uri identifies the text in diagnostics; it is not read
      */
     public CrmlResource load(URI uri, String content) {
+        return reload(uri, content).resource();
+    }
+
+    /**
+     * Loads CRML text that is not read from a file, replacing what was loaded
+     * under {@code uri} before, and invalidates what depended on it:
+     *
+     * <ol>
+     * <li>The files that depend, directly or through other files, on the name
+     *     the file declared are affected. Dependencies are read from the
+     *     headers, so files whose DOM could not be built count too.</li>
+     * <li>References into what goes away, held outside the affected files
+     *     (e.g. by a model built in code), are removed
+     *     ({@link Invalidation#cleared()}). What goes away is the old content
+     *     of the file, and the expressions of the affected files. Other
+     *     proxies are left alone.</li>
+     * <li>Each affected file is {@linkplain Invalidation#unlinked() unlinked}:
+     *     its declarations stay, its expressions are built again from the
+     *     source and its references are linked again by name. A file whose
+     *     expressions cannot all be built again is
+     *     {@linkplain Invalidation#rebuilt() rebuilt} instead: unloaded and
+     *     built again from its parse tree, so its declarations are new objects
+     *     too, and references into them are removed as well.</li>
+     * <li>The file is unloaded and loaded from {@code content}.</li>
+     * <li>The same is done for the files that depend on the name the file
+     *     declares now, if it changed: a dependency that was missing or
+     *     ambiguous may bind now, or the other way round.</li>
+     * </ol>
+     *
+     * The affected files are resolved again by the next {@link #resolve()},
+     * after the file. Afterwards no reference into the old content is left,
+     * not even as a proxy.
+     *
+     * @param uri identifies the text in diagnostics; it is not read
+     */
+    public Invalidation reload(URI uri, String content) {
         CrmlResource resource = resourceFor(uri);
+        Changes changes = new Changes();
         if (resource.isLoaded()) {
-            index.remove(resource);
-            resource.unload();
+            invalidate(linkedDependents(declaredNames(resource), identitySetOf(resource)), resource, changes);
         }
         try {
             resource.load(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), null);
@@ -168,7 +209,11 @@ public class CrmlWorkspace {
             throw new UncheckedIOException(e);
         }
         index.add(resource);
-        return resource;
+        Set<CrmlResource> done = identitySetOf(resource);
+        done.addAll(changes.rebuilt);
+        done.addAll(changes.unlinked);
+        invalidate(linkedDependents(declaredNames(resource), done), null, changes);
+        return changes.result(resource);
     }
 
     /**
@@ -177,6 +222,217 @@ public class CrmlWorkspace {
      */
     public CrmlResource load(String content) {
         return load(URI.createURI("inline:/text" + (++inlineCount) + "." + CrmlResourceFactory.EXTENSION), content);
+    }
+
+    // ---------------------------------------------------------------------
+    // Invalidation
+    // ---------------------------------------------------------------------
+
+    /** What an invalidation did so far. */
+    private static final class Changes {
+        final List<CrmlResource> rebuilt = new ArrayList<>();
+        final List<CrmlResource> unlinked = new ArrayList<>();
+        final List<Invalidation.ClearedReference> cleared = new ArrayList<>();
+
+        Invalidation result(CrmlResource resource) {
+            // A holder in an affected file is linked again, not left without its reference.
+            Set<Resource> affected = identitySet(rebuilt);
+            affected.addAll(unlinked);
+            List<Invalidation.ClearedReference> outside = new ArrayList<>(cleared);
+            outside.removeIf(reference -> affected.contains(reference.holderResource()));
+            return new Invalidation(resource, rebuilt, unlinked, outside);
+        }
+    }
+
+    /**
+     * Unlinks {@code dependents}, or rebuilds those that cannot be unlinked,
+     * and unloads {@code unloading} (a file about to be loaded again) if not
+     * null, after removing the references into what goes away that are held
+     * elsewhere. Adds to {@code changes}.
+     */
+    private void invalidate(List<CrmlResource> dependents, CrmlResource unloading, Changes changes) {
+        List<CrmlResource> unlinkable = new ArrayList<>();
+        List<CrmlResource> notUnlinkable = new ArrayList<>();
+        for (CrmlResource dependent : dependents) {
+            (dependent.canUnlink() ? unlinkable : notUnlinkable).add(dependent);
+        }
+        Set<CrmlResource> unloaded = identitySet(notUnlinkable);
+        if (unloading != null) {
+            unloaded.add(unloading);
+        }
+        List<EObject> replaced = new ArrayList<>();
+        for (CrmlResource dependent : unlinkable) {
+            replaced.addAll(CrmlResource.topLevelValues(dependent.getRoot()));
+        }
+        if (unloaded.isEmpty() && replaced.isEmpty()) {
+            return;
+        }
+        changes.cleared.addAll(clearReferencesInto(unloaded, replaced));
+        if (unloading != null) {
+            index.remove(unloading);
+            unloading.unload();
+        }
+        for (CrmlResource dependent : unlinkable) {
+            try {
+                dependent.unlink();
+                changes.unlinked.add(dependent);
+            } catch (RuntimeException e) {
+                // Partly unlinked: start over from the parse tree.
+                changes.cleared.addAll(clearReferencesInto(identitySetOf(dependent), Collections.emptyList()));
+                dependent.rebuild();
+                changes.rebuilt.add(dependent);
+            }
+        }
+        for (CrmlResource dependent : notUnlinkable) {
+            dependent.rebuild();
+            changes.rebuilt.add(dependent);
+        }
+    }
+
+    /**
+     * The files that depend on one of {@code names}, directly or through other
+     * files, read from their headers, and that are linked: resolved, or with a
+     * dependency bound. A file that was never linked refers to nothing and has
+     * nothing to undo. {@code excluded} are left out, but followed.
+     */
+    private List<CrmlResource> linkedDependents(Set<String> names, Set<CrmlResource> excluded) {
+        Set<String> reached = new HashSet<>(names);
+        Set<CrmlResource> dependents = identitySet(Collections.<CrmlResource>emptyList());
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (CrmlResource resource : resources()) {
+                RootHeader header = resource.getHeader();
+                if (header == null || dependents.contains(resource)
+                        || header.dependencies().stream().noneMatch(d -> reached.contains(d.name()))) {
+                    continue;
+                }
+                dependents.add(resource);
+                reached.add(header.name());
+                grew = true;
+            }
+        }
+        List<CrmlResource> linked = new ArrayList<>();
+        for (CrmlResource resource : dependents) {
+            if (!excluded.contains(resource) && linked(resource)) {
+                linked.add(resource);
+            }
+        }
+        return linked;
+    }
+
+    /** True if {@code resource} was resolved or has a dependency bound, i.e. may refer into other files. */
+    private static boolean linked(CrmlResource resource) {
+        if (resource.getRoot() == null) {
+            return false;
+        }
+        if (!resource.needsResolving()) {
+            return true;
+        }
+        // The size, not the elements: they may be unloaded already, and are not resolved.
+        return resource.getRoot() instanceof Library && !((Library) resource.getRoot()).getSuperlibs().isEmpty();
+    }
+
+    /** The name {@code resource} declares, if its header could be read. */
+    private static Set<String> declaredNames(CrmlResource resource) {
+        RootHeader header = resource.getHeader();
+        return header == null || header.name() == null
+            ? new HashSet<>() : new HashSet<>(Collections.singleton(header.name()));
+    }
+
+    /**
+     * Removes every reference that objects outside {@code unloading} hold to
+     * objects inside it, or inside the {@code replaced} subtrees. Run before
+     * unloading and replacing, so the targets are still real
+     * objects and no proxy is resolved; proxies the holders have to anything
+     * else are not touched. Derived references are computed, so they are
+     * left alone.
+     */
+    private List<Invalidation.ClearedReference> clearReferencesInto(Set<CrmlResource> unloading,
+            Collection<EObject> replaced) {
+        Set<EObject> targets = identitySet(Collections.<EObject>emptyList());
+        for (CrmlResource resource : unloading) {
+            for (TreeIterator<EObject> it = resource.getAllContents(); it.hasNext();) {
+                targets.add(it.next());
+            }
+        }
+        for (EObject value : replaced) {
+            targets.add(value);
+            for (TreeIterator<EObject> it = value.eAllContents(); it.hasNext();) {
+                targets.add(it.next());
+            }
+        }
+        List<Resource> holders = new ArrayList<>();
+        for (Resource resource : resourceSet.getResources()) {
+            if (!unloading.contains(resource)) {
+                holders.add(resource);
+            }
+        }
+        List<Invalidation.ClearedReference> cleared = new ArrayList<>();
+        if (targets.isEmpty() || holders.isEmpty()) {
+            return cleared;
+        }
+        for (Map.Entry<EObject, Collection<EStructuralFeature.Setting>> usage
+                : new Usages(holders).usagesOf(targets).entrySet()) {
+            for (EStructuralFeature.Setting setting : usage.getValue()) {
+                Invalidation.ClearedReference reference = clear(setting, usage.getKey());
+                if (reference != null) {
+                    cleared.add(reference);
+                }
+            }
+        }
+        return cleared;
+    }
+
+    /**
+     * Removes {@code target} from {@code setting}; null if it is a derived or
+     * unchangeable reference, which is left alone.
+     */
+    private static Invalidation.ClearedReference clear(EStructuralFeature.Setting setting, EObject target) {
+        EStructuralFeature feature = setting.getEStructuralFeature();
+        if (!(feature instanceof EReference) || feature.isDerived() || !feature.isChangeable()) {
+            return null;
+        }
+        EObject holder = setting.getEObject();
+        Resource holderResource = holder.eResource();
+        if (feature.isMany()) {
+            // Found without resolving, so other proxies in the list stay as they are.
+            InternalEList<?> list = (InternalEList<?>) holder.eGet(feature, false);
+            for (int i = list.basicIndexOf(target); i >= 0; i = list.basicIndexOf(target)) {
+                list.remove(i);
+            }
+        } else {
+            holder.eUnset(feature);
+        }
+        return new Invalidation.ClearedReference(holder, (EReference) feature, target, holderResource);
+    }
+
+    /** Finds the references to given objects without resolving a proxy or loading a resource. */
+    private static final class Usages extends EcoreUtil.UsageCrossReferencer {
+        private static final long serialVersionUID = 1L;
+
+        Usages(Collection<?> holders) {
+            super(holders);
+        }
+
+        @Override
+        protected boolean resolve() {
+            return false;
+        }
+
+        Map<EObject, Collection<EStructuralFeature.Setting>> usagesOf(Collection<?> targets) {
+            return findAllUsage(targets);
+        }
+    }
+
+    private static <T> Set<T> identitySet(Collection<? extends T> elements) {
+        Set<T> set = Collections.newSetFromMap(new IdentityHashMap<>());
+        set.addAll(elements);
+        return set;
+    }
+
+    private static <T> Set<T> identitySetOf(T element) {
+        return identitySet(Collections.singletonList(element));
     }
 
     /** A file URI for a file of the default file system, the Path's own URI otherwise (e.g. in a jar). */

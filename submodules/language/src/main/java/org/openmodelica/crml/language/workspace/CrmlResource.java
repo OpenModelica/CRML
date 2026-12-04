@@ -4,18 +4,28 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.antlr.v4.runtime.BufferedTokenStream;
 import org.antlr.v4.runtime.CharStreams;
+import org.eclipse.emf.common.notify.Notification;
+import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.emf.ecore.resource.impl.ResourceImpl;
 import org.openmodelica.crml.language.dom.DOMVisitor;
 import org.openmodelica.crml.language.util.Parser;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
+import org.openmodelica.crml.model.metamodel.Value;
 
 /**
  * One CRML file: its parse result, its header and the root of its DOM
@@ -77,7 +87,39 @@ public class CrmlResource extends ResourceImpl {
 
     @Override
     protected void doLoad(InputStream inputStream, Map<?, ?> options) throws IOException {
-        parsed = new Parser().parse(CharStreams.fromString(read(inputStream), location()));
+        build(new Parser().parse(CharStreams.fromString(read(inputStream), location())));
+    }
+
+    /**
+     * Drops the DOM and builds it again from the parse tree kept since
+     * loading, without reading or parsing the text again. For a file whose
+     * text did not change but whose dependencies did: its links and operator
+     * calls depend on them, and the DOM is not undone in place (operator-call
+     * resolution restructures it). Objects of the old DOM become proxies, as
+     * with {@link #unload()}. Afterwards the resource needs resolving again.
+     * Does nothing if the resource was never loaded.
+     */
+    void rebuild() {
+        Parser.ParserResult kept = parsed;
+        if (kept == null) {
+            return;
+        }
+        unload();
+        Notification notification = setLoaded(true);
+        isLoading = true;
+        try {
+            build(kept);
+        } finally {
+            isLoading = false;
+            if (notification != null) {
+                eNotify(notification);
+            }
+        }
+    }
+
+    /** Builds the DOM from {@code result}: the second half of loading. */
+    private void build(Parser.ParserResult result) {
+        parsed = result;
         header = RootHeader.read(parsed.ast());
         boolean syntaxErrors = parsed.syntax().hasErrors();
         getErrors().addAll(parsed.syntax().errors());
@@ -127,7 +169,10 @@ public class CrmlResource extends ResourceImpl {
 
     @Override
     protected void doUnload() {
-        super.doUnload();//Note: It changes some objects to Proxies, so that might be an issue with reloading content.
+        // The objects of the DOM become proxies. CrmlWorkspace clears the
+        // references to them held outside the files it rebuilds, and rebuilds
+        // the files that depend on this one, so no proxy outlives a reload.
+        super.doUnload();
         state = State.NEW;
         parsed = null;
         header = null;
@@ -204,6 +249,123 @@ public class CrmlResource extends ResourceImpl {
      * null once resolved or if building failed.
      */
     DOMVisitor getVisitor() { return visitor; }
+
+    // ---------------------------------------------------------------------
+    // Unlink
+    // ---------------------------------------------------------------------
+
+    /** The kinds of error found while parsing and building, which unlinking does not recompute. */
+    private static final Set<CrmlDiagnostic.Kind> BUILD_KINDS =
+        EnumSet.of(CrmlDiagnostic.Kind.SYNTAX, CrmlDiagnostic.Kind.DOM_BUILD);
+
+    /**
+     * True if {@link #unlink()} can be used: the DOM was built from text and
+     * every expression in it can be built again from its source.
+     */
+    boolean canUnlink() {
+        EObject root = getRoot();
+        if (root == null || sourceMap == null) {
+            return false;
+        }
+        for (EObject value : topLevelValues(root)) {
+            if (!DOMVisitor.canRebuild(sourceMap, value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Undoes the resolution in place: puts the DOM back in the state building
+     * left it in, for a file whose text did not change but whose dependencies
+     * did. Everything resolving derived from other files is dropped. Unlike
+     * {@link #rebuild()},
+     * declarations (the root, classes, types, operators, variables) keep their
+     * identity, so references to them from elsewhere stay valid:
+     *
+     * <ul>
+     * <li>references held outside expressions (a superclass, the parent of a
+     *     type, the type of a variable) are unset and queued to be linked again
+     *     by the names in the source map; dependencies are bound again by
+     *     {@link CrmlWorkspace#resolve()};</li>
+     * <li>every expression that is not inside another one (a variable
+     *     definition, an operator body, ...) is built again from its source,
+     *     since operator-call resolution restructured it: what a chain of
+     *     keywords and operands means depends on the operators in scope;</li>
+     * <li>the errors of linking, operator calls and lifting are dropped; those
+     *     of parsing and building stay.</li>
+     * </ul>
+     *
+     * Afterwards the resource needs resolving again. Call {@link #canUnlink()}
+     * first. Objects outside the resource that refer into the replaced
+     * expressions keep referring to the old ones.
+     *
+     * @throws IllegalStateException if an expression cannot be built again;
+     *         the DOM is then partly unlinked, {@link #rebuild()} it
+     */
+    void unlink() {
+        EObject root = getRoot();
+        DOMVisitor unlinking = new DOMVisitor(sourceMap, root);
+        relinkDeclarations(unlinking);
+        for (EObject value : topLevelValues(root)) {
+            EObject fresh = unlinking.rebuild(value);
+            if (fresh == null) {
+                throw new IllegalStateException("Cannot build again: " + value);
+            }
+            EcoreUtil.replace(value, fresh);
+            sourceMap.forget(value);
+        }
+        // Reported when the file was built; building the same text again gives the same.
+        unlinking.takeErrors();
+        getErrors().removeIf(error -> error instanceof CrmlDiagnostic
+            && !BUILD_KINDS.contains(((CrmlDiagnostic) error).getKind()));
+        visitor = unlinking;
+        resolved = false;
+        if (state == State.RESOLVED) {
+            state = State.BUILT;
+        }
+    }
+
+    /** Unsets the references recorded in the source map that are held outside expressions, and queues them. */
+    private void relinkDeclarations(DOMVisitor unlinking) {
+        for (EObject host : sourceMap.linkHosts()) {
+            if (host.eResource() != this || insideValue(host)) {
+                continue;
+            }
+            Set<EStructuralFeature> unset = new HashSet<>();
+            for (SourceMap.Link link : sourceMap.links(host)) {
+                if (link.feature() == CRMLPackage.Literals.LIBRARY__SUPERLIBS) {
+                    continue; // bound by the workspace, not looked up in scope
+                }
+                if (unset.add(link.feature())) {
+                    host.eUnset(link.feature());
+                }
+                unlinking.relink(host, link.feature(), link.name(), link.options());
+            }
+        }
+    }
+
+    private static boolean insideValue(EObject object) {
+        for (EObject current = object; current != null; current = current.eContainer()) {
+            if (current instanceof Value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The values in {@code root} that are inside no other value: the expressions unlinking builds again. */
+    static List<EObject> topLevelValues(EObject root) {
+        List<EObject> values = new ArrayList<>();
+        for (TreeIterator<EObject> it = root.eAllContents(); it.hasNext();) {
+            EObject object = it.next();
+            if (object instanceof Value) {
+                values.add(object);
+                it.prune();
+            }
+        }
+        return values;
+    }
 
     /** Called by the workspace once linking and operator-call resolution are done. */
     void markResolved() {
