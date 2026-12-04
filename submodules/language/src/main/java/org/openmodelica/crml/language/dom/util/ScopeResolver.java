@@ -35,7 +35,7 @@ public class ScopeResolver {
      */
     @SuppressWarnings("unchecked")
     public Resolution link(EObject host, EStructuralFeature feature, String id, ScopeResolutionOptions options) {
-        Resolution resolution = scopes.resolve(host, (EReference) feature, id, strategy(options));
+        Resolution resolution = resolve(host, feature, id, options);
         if (resolution.found()) {
             if (feature.isMany()) {
                 ((EList<EObject>) host.eGet(feature)).add(resolution.target());
@@ -44,6 +44,14 @@ public class ScopeResolver {
             }
         }
         return resolution;
+    }
+
+    /**
+     * What {@code id} denotes for {@code host.feature}, looked up as
+     * {@link #link} does, without setting anything.
+     */
+    public Resolution resolve(EObject host, EStructuralFeature feature, String id, ScopeResolutionOptions options) {
+        return scopes.resolve(host, (EReference) feature, id, strategy(options));
     }
 
     private ScopeStrategy strategy(ScopeResolutionOptions options) {
