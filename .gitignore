@@ -28,3 +28,4 @@ src/main/antlr/grammar/.antlr/
 
 # ignore IDE
 .vscode
+compiler-all.jar
