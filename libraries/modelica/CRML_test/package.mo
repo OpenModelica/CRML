@@ -14,5 +14,10 @@ annotation (Icon(graphics={
           lineColor={128,128,128},
           fillPattern=FillPattern.None,
           extent={{-100,-100},{100,100}},
-          radius=25.0)}), uses(Modelica(version="4.0.0")));
+          radius=25.0)}), uses(Modelica(version="4.0.0")),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end CRML_test;

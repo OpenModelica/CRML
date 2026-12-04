@@ -51,5 +51,10 @@ equation
   connect(cRMLPeriodTimePeriod.y, P1)
     annotation (Line(points={{61,-80},{110,-80}}, color={255,170,255}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end EvaluateOver_externals;

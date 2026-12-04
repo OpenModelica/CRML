@@ -98,5 +98,10 @@ equation
           fillColor={255,255,255}),
         Line(points={{-86,-80},{-30,-80},{-30,-66},{12,-66},{12,-54},{76,-54},{
               76,-54}}, color={244,125,35})}),                   Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end CountInside;

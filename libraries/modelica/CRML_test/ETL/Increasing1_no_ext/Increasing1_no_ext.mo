@@ -32,5 +32,10 @@ equation
   b_increasing1_on_different_2 = CRML.ETL.Types.cvBooleanToBoolean4(x2 > x3);
 
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end Increasing1_no_ext;

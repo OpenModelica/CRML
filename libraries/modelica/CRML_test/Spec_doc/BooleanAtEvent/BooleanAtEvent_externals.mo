@@ -33,5 +33,10 @@ equation
   connect(showEvent_b1.u, b1) annotation (Line(points={{-18.4,30},{-20,30},{-20,
           50},{110,50}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end BooleanAtEvent_externals;

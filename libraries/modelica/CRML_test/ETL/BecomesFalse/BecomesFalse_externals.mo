@@ -19,5 +19,10 @@ equation
   connect(booleanTable.y, showEvent_eventPeriodic_b1.u) annotation (Line(points=
          {{-39,0},{-28,0},{-28,-40},{-20.4,-40}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end BecomesFalse_externals;

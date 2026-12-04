@@ -24,5 +24,10 @@ equation
   connect(booleanConstant.y, eventCounter.reset)
     annotation (Line(points={{1,-30},{30,-30},{30,-11}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end ClockRank;
