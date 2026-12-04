@@ -24,6 +24,9 @@ public final class Transformer {
     private final RecordBuild records = new RecordBuild();
     private final ModelTransformer models = new ModelTransformer(this);
     private final ClassTransformer classes = new ClassTransformer(this);
+    // TODO(units): a TypeTransformer for user-defined types, with a types() accessor
+    // like classes(), used by ModelTransformer and ModelicaTypes (ClassTransformer.shell
+    // shows how a class definition is built).
     private final VariableTransformer variables = new VariableTransformer(this);
     private final OperatorTransformer operators = new OperatorTransformer(this);
     private final SetTransformer sets = new SetTransformer(this);

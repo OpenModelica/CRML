@@ -840,7 +840,7 @@ public class LiftTransformationTest implements Modelica {
         u.setCollection(true);
         BinaryOperator sum = binary(BuiltinBinaryOperatorKind.ADD, element(u), refTo(u1));
 
-        assertTrue(sum.inferType().isUnknown());
+        assertTrue(sum.getInferredType().isUnknown());
 
         Direct direct = new Direct();
         Diagnostic diagnostic = rejection(() -> direct.region(sum));

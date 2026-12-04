@@ -1,12 +1,16 @@
 package org.openmodelica.crml.language.workspace;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.eclipse.emf.ecore.resource.Resource;
 
 /**
- * A problem found while loading or linking a {@link CrmlResource}: a syntax
- * error, a DOM building failure, an unresolved reference or an exception
- * thrown by a stage. Kept in {@link Resource#getErrors()} /
- * {@link Resource#getWarnings()}.
+ * A problem of a {@link CrmlResource}, at a position in its text: a syntax
+ * error, a DOM building failure, an exception thrown by a stage, or a finding
+ * of validation. All of them are in {@link CrmlResource#getDiagnostics()}; the
+ * errors of loading and of the stages are also in {@link Resource#getErrors()}.
  */
 public class CrmlDiagnostic implements Resource.Diagnostic {
 
@@ -16,19 +20,30 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
         SYNTAX,
         /** Building the DOM failed. */
         DOM_BUILD,
-        /** The linker found nothing in scope for a name. */
+        /** Nothing in scope has the name. Reported by validation. */
         UNRESOLVED_REFERENCE,
         /** The linker failed with an exception. */
         LINKING,
-        /** A name denotes several declarations at the same level, e.g. one in each of two libraries. */
+        /**
+         * A name denotes several declarations at the same level, e.g. one in
+         * each of two libraries. Reported by validation.
+         */
         AMBIGUOUS_REFERENCE,
-        /** A name is used in its own declaration, e.g. {@code Boolean x is x;}. */
+        /** A name is used in its own declaration, e.g. {@code Boolean x is x;}. Reported by validation. */
         SELF_REFERENCE,
         /**
          * A name denotes a declaration that cannot be used where it is
-         * written, e.g. a variable of the model in an operator body.
+         * written, e.g. a variable of the model in an operator body. Reported
+         * by validation.
          */
         INACCESSIBLE_REFERENCE,
+        /**
+         * A reference does not match its name any more, after the DOM was
+         * changed in code: its target's name denotes something else where it
+         * is, or an unset reference's name now denotes a declaration.
+         * Reported by validation.
+         */
+        STALE_REFERENCE,
         DUPLICATE_DECLARATION,
         /** Operator-call resolution failed: an ambiguous call, or one that no operator in scope matches. */
         OPERATOR_CALL,
@@ -54,7 +69,26 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
          * file than the translated model, e.g. an operator of a library. It
          * does not change the state of the resource: the DOM is still complete.
          */
-        TRANSLATION
+        TRANSLATION,
+        /** Any other finding of validation: a CRML rule or one of EMF's own constraints. */
+        VALIDATION;
+
+        /**
+         * True for a problem of a dependency of the file (missing, broken,
+         * ambiguous, cyclic, a library depending on a model), read from its
+         * header by validation.
+         */
+        public boolean isDependencyProblem() {
+            return this == MISSING_DEPENDENCY || this == BROKEN_DEPENDENCY || this == AMBIGUOUS_DEPENDENCY
+                || this == DEPENDENCY_CYCLE || this == LIBRARY_DEPENDS_ON_MODEL;
+        }
+    }
+
+    /** How bad it is. */
+    public enum Severity {
+        ERROR,
+        WARNING,
+        INFO
     }
 
     /** How much of the location {@link #format} shows. */
@@ -68,6 +102,8 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
     }
 
     private final Kind kind;
+    private final Severity severity;
+    private final List<?> data;
     private final String message;
     private final String location;
     private final int line;
@@ -83,7 +119,19 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
      *        and {@code --stacktrace}; may be null
      */
     public CrmlDiagnostic(Kind kind, String message, String location, int line, int column, Throwable cause) {
+        this(kind, Severity.ERROR, message, location, line, column, cause, Collections.emptyList());
+    }
+
+    /**
+     * @param data  the objects the diagnostic is about, the first one being
+     *        where it is; e.g. the object and the feature a validation rule
+     *        reported. Empty if none.
+     */
+    public CrmlDiagnostic(Kind kind, Severity severity, String message, String location, int line, int column,
+            Throwable cause, List<?> data) {
         this.kind = kind;
+        this.severity = severity;
+        this.data = Collections.unmodifiableList(new ArrayList<>(data));
         this.message = message;
         this.location = location;
         this.line = line;
@@ -99,6 +147,14 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
 
     public Kind getKind() { return kind; }
 
+    public Severity getSeverity() { return severity; }
+
+    /** True if it is an {@link Severity#ERROR error}. */
+    public boolean isError() { return severity == Severity.ERROR; }
+
+    /** The objects it is about, the first one being where it is; empty for most loading problems. */
+    public List<?> getData() { return data; }
+
     /** The exception behind this diagnostic, or null if there is none. */
     public Throwable getCause() { return cause; }
 
@@ -107,7 +163,10 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
     @Override public int getLine() { return line; }
     @Override public int getColumn() { return column; }
 
-    /** {@code location:line:column: KIND: message}, the location as {@code style} says. */
+    /**
+     * {@code location:line:column: KIND: message}, the location as
+     * {@code style} says; a warning or info shows its severity before the kind.
+     */
     public String format(LocationStyle style) {
         String shown = null;
         if(style != LocationStyle.NONE) {
@@ -116,7 +175,8 @@ public class CrmlDiagnostic implements Resource.Diagnostic {
             else 
                 shown = location;
         }
-        return (shown == null ? "" : shown + ":") + line + ":" + column + ": " + kind + ": " + message;
+        String level = severity == Severity.ERROR ? "" : severity + " ";
+        return (shown == null ? "" : shown + ":") + line + ":" + column + ": " + level + kind + ": " + message;
     }
 
     /**

@@ -6,8 +6,10 @@ import java.util.Objects;
 
 import org.eclipse.emf.common.util.EList;
 import org.eclipse.emf.ecore.EAttribute;
+import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EReference;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
 
 public class PrettyPrint {
     /**
@@ -67,7 +69,7 @@ public class PrettyPrint {
     private static List<Entry> collectEntries(EObject host) {
         List<Entry> entries = new ArrayList<>();
 
-        EAttribute idAttr = host.eClass().getEIDAttribute();
+        EAttribute idAttr = nameAttribute(host.eClass());
         for (EAttribute attr : host.eClass().getEAllAttributes()) {
             if (attr == idAttr) {
                 continue;
@@ -108,8 +110,24 @@ public class PrettyPrint {
         return obj instanceof EObject ? identify((EObject) obj) : String.valueOf(obj.hashCode());
     }
 
+    /**
+     * The attribute an object is labelled with: its EMF id, or the name of a
+     * CRML named entity (which is not an id, as names are unique only within
+     * their namespace); null if none.
+     */
+    private static EAttribute nameAttribute(EClass eClass) {
+        EAttribute id = eClass.getEIDAttribute();
+        if (id != null) {
+            return id;
+        }
+        if (CRMLPackage.Literals.NAMED_ENTITY.isSuperTypeOf(eClass)) {
+            return CRMLPackage.Literals.NAMED_ENTITY__NAME;
+        }
+        return null;
+    }
+
     private static String identify(EObject obj) {
-        EAttribute idAttr = obj.eClass().getEIDAttribute();
+        EAttribute idAttr = nameAttribute(obj.eClass());
         Object idValue = idAttr != null ? obj.eGet(idAttr) : null;
         String identity = idValue != null ? Objects.toString(idValue) : String.valueOf(obj.hashCode());
         String type = idAttr != null ? obj.eClass().getName() + "::" + idAttr.getName() : obj.eClass().getName();

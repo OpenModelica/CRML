@@ -29,6 +29,7 @@ import org.openmodelica.crml.model.metamodel.Sequence;
 import org.openmodelica.crml.model.metamodel.UserTypereference;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.model.metamodel.VariableReference;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /** The rules of {@link Scopes}; one test per rule of section 3 of {@code SCOPING_SPEC.md}. */
 public class ScopesTest {
@@ -73,7 +74,7 @@ public class ScopesTest {
             + "class C is { Integer Pump is external; Pump p; };\n"
             + "};");
 
-        assertTrue(r.getErrors().isEmpty(), () -> "errors: " + r.getErrors());
+        assertTrue(errors(r).isEmpty(), () -> "errors: " + errors(r));
         UserTypereference type = (UserTypereference) variable(r, "p").getDomain();
         assertSame(find(r, Class.class, "Pump"), type.getDomain());
     }
@@ -126,7 +127,7 @@ public class ScopesTest {
         assertEquals(Resolution.Status.AMBIGUOUS, resolution.status());
         assertEquals(2, resolution.candidates().size());
         assertEquals("[AMBIGUOUS_REFERENCE]", kinds(m));
-        String message = m.getErrors().get(0).getMessage();
+        String message = errors(m).get(0).getMessage();
         assertTrue(message.contains("Class X of A") && message.contains("Class X of B"), message);
     }
 
@@ -137,7 +138,7 @@ public class ScopesTest {
         CrmlResource m = ws.load("model M is A union {\nclass X is { Integer j is external; };\nX x;\n};");
         ws.resolve();
 
-        assertTrue(m.getErrors().isEmpty(), () -> "errors: " + m.getErrors());
+        assertTrue(errors(m).isEmpty(), () -> "errors: " + errors(m));
         assertSame(find(m, Class.class, "X"), ((UserTypereference) variable(m, "x").getDomain()).getDomain());
     }
 
@@ -146,7 +147,7 @@ public class ScopesTest {
         CrmlResource r = resolved("model M is {\nBoolean x is x;\n};");
 
         assertEquals("[SELF_REFERENCE]", kinds(r));
-        assertEquals(2, r.getErrors().get(0).getLine());
+        assertEquals(2, errors(r).get(0).getLine());
     }
 
     @Test
@@ -171,8 +172,8 @@ public class ScopesTest {
             + "};");
 
         assertEquals("[INACCESSIBLE_REFERENCE]", kinds(r));
-        assertEquals(3, r.getErrors().get(0).getLine());
-        String message = r.getErrors().get(0).getMessage();
+        assertEquals(3, errors(r).get(0).getLine());
+        String message = errors(r).get(0).getMessage();
         assertTrue(message.contains("'x'") && message.contains("Variable x of M") && message.contains("only constants"),
             message);
 
@@ -193,7 +194,7 @@ public class ScopesTest {
             + "};");
 
         assertEquals("[INACCESSIBLE_REFERENCE]", kinds(r));
-        assertEquals(3, r.getErrors().get(0).getLine());
+        assertEquals(3, errors(r).get(0).getLine());
     }
 
     @Test
@@ -203,7 +204,7 @@ public class ScopesTest {
             + "Operator [ Boolean ] 'f' Boolean x = not x;\n"
             + "};");
 
-        assertTrue(r.getErrors().isEmpty(), () -> "errors: " + r.getErrors());
+        assertTrue(errors(r).isEmpty(), () -> "errors: " + errors(r));
     }
 
     @Test
@@ -214,7 +215,7 @@ public class ScopesTest {
             + "class C is { Boolean y is not k; };\n"
             + "};");
 
-        assertTrue(r.getErrors().isEmpty(), () -> "errors: " + r.getErrors());
+        assertTrue(errors(r).isEmpty(), () -> "errors: " + errors(r));
         CustomOperator f = (CustomOperator) ((Library) r.getRoot()).getOperators().get(0);
         assertEquals("[a, k]", names(scopes.list(f.getDefinition(), P.getVariable(), ScopeMode.RESOLUTION)));
     }
@@ -226,7 +227,7 @@ public class ScopesTest {
         CrmlResource m = ws.load("model M is Base union {\nBoolean y is not x;\n};");
         ws.resolve();
 
-        assertTrue(m.getErrors().isEmpty(), () -> "errors: " + m.getErrors());
+        assertTrue(errors(m).isEmpty(), () -> "errors: " + errors(m));
     }
 
     @Test
@@ -249,7 +250,7 @@ public class ScopesTest {
             + "};");
         ws.resolve();
 
-        assertTrue(m.getErrors().isEmpty(), () -> "errors: " + m.getErrors());
+        assertTrue(errors(m).isEmpty(), () -> "errors: " + errors(m));
         Binding binding = ((ConstructorValue) variable(m, "pump1").getDefinition()).getBindings().get(0);
         assertEquals("Machine", ((Class) binding.getElement().eContainer()).getName());
         assertEquals("[cav, id]", names(scopes.list(binding, P.getElement(), ScopeMode.RESOLUTION,
@@ -297,7 +298,7 @@ public class ScopesTest {
         List<CustomOperator> operators = scopes.operators((Library) m.getRoot());
         assertEquals(1, operators.size());
         assertSame(m, operators.get(0).eResource());
-        assertTrue(m.getErrors().isEmpty(), () -> "errors: " + m.getErrors());
+        assertTrue(errors(m).isEmpty(), () -> "errors: " + errors(m));
         assertFalse(variable(m, "y").getDefinition() instanceof Sequence);
     }
 
@@ -324,7 +325,7 @@ public class ScopesTest {
         List<CustomOperator> mixfix = scopes.operators((Library) m.getRoot());
         assertEquals(1, mixfix.size(), "only the operator with a keyword");
         assertEquals("_ 'or' _", org.openmodelica.crml.model.base.NamespaceSupport.hidingKey(mixfix.get(0)));
-        assertTrue(m.getErrors().isEmpty(), () -> "errors: " + m.getErrors());
+        assertTrue(errors(m).isEmpty(), () -> "errors: " + errors(m));
         assertFalse(variable(m, "y").getDefinition() instanceof Sequence);
     }
 
@@ -358,9 +359,18 @@ public class ScopesTest {
         return entries.stream().map(ScopeEntry::name).collect(Collectors.toList()).toString();
     }
 
+    /**
+     * The errors of {@code r}, without the findings of the CRML rules: some
+     * models here break one (e.g. a name conflict) to show what scoping does.
+     */
+    private static List<CrmlDiagnostic> errors(CrmlResource r) {
+        return r.getDiagnostics(Severity.ERROR).stream().filter(d -> d.getKind() != CrmlDiagnostic.Kind.VALIDATION)
+            .collect(Collectors.toList());
+    }
+
     private static String kinds(CrmlResource r) {
         List<String> kinds = new ArrayList<>();
-        for (Resource.Diagnostic d : r.getErrors()) {
+        for (Resource.Diagnostic d : errors(r)) {
             kinds.add(((CrmlDiagnostic) d).getKind().name());
         }
         return kinds.toString();

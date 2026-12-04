@@ -87,7 +87,7 @@ public final class ScatteredValueTransformer implements Modelica {
                 return SetHandle.array(ref(variable.getName()), elementType, elementBuiltin(v));
             }
         }
-        if (v.inferType().isSingle(BuiltinType.PERIODS)) {
+        if (v.getInferredType().isSingle(BuiltinType.PERIODS)) {
             Expression periods = transformer.values().transform(ctx, v);
             if (!(periods instanceof ComponentReference)) {
                 String name = ctx.allocateName("periods");
@@ -96,7 +96,7 @@ public final class ScatteredValueTransformer implements Modelica {
             }
             return SetHandle.periods((ComponentReference) periods);
         }
-        BuiltinType type = v.inferType().getBuiltinType();
+        BuiltinType type = v.getInferredType().getBuiltinType();
         throw CRMLCompilerException.unsupported(Diagnostics.error("Lift.NotACollection",
             "a " + v.eClass().getName() + " of type " + (type == null ? "unknown" : type.toString())
             + " is not a collection: expected a set, a Periods or a lifted application", v));
@@ -119,7 +119,7 @@ public final class ScatteredValueTransformer implements Modelica {
 
     /** The CRML type of an element of a collection, or null if unknown. */
     private static BuiltinType elementBuiltin(Value collection) {
-        return TypeInference.elementType(collection.inferType()).getBuiltinType();
+        return TypeInference.elementType(collection.getInferredType()).getBuiltinType();
     }
 
     /**

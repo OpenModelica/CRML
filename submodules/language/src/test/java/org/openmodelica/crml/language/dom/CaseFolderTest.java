@@ -36,6 +36,7 @@ import org.openmodelica.crml.testutil.constraints.ConstraintFile;
 import org.openmodelica.crml.testutil.constraints.ConstraintResult;
 import org.openmodelica.crml.testutil.constraints.ConstraintTable;
 import org.openmodelica.crml.util.NaturalCompare;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Parsing and DOM building of the cases of a folder of
@@ -125,7 +126,7 @@ public abstract class CaseFolderTest extends ReportedTest {
         List<Resource.Diagnostic> domErrors() {
             List<Resource.Diagnostic> errors = new ArrayList<>();
             if (resource != null) {
-                for (Resource.Diagnostic error : resource.getErrors()) {
+                for (Resource.Diagnostic error : resource.getDiagnostics(Severity.ERROR)) {
                     if (!(error instanceof CrmlDiagnostic) || ((CrmlDiagnostic) error).getKind() != Kind.SYNTAX) {
                         errors.add(error);
                     }

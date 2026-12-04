@@ -17,12 +17,17 @@
  *     could be built from the text the parser recovered.</li>
  * <li><b>Per run</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#resolve()}):
  *     index the roots by declared name, bind the dependencies, order the roots
- *     dependencies-first, then link, resolve operator calls and lift, root by root.</li>
+ *     dependencies-first, then link, resolve operator calls and lift, root by root,
+ *     and finally record what the CRML rules find (unresolved references
+ *     included) and the dependency problems.</li>
  * <li><b>Validation</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#validate}):
- *     EMF validation plus the errors collected on the resources. Dependency
- *     problems (missing, cycle, library on a model, broken dependency) are
- *     validation errors, not exceptions.</li>
+ *     the same findings plus EMF's own constraints. Dependency problems
+ *     (missing, cycle, library on a model, broken dependency) are validation
+ *     errors, not exceptions.</li>
  * </ol>
+ *
+ * <p>Every problem of a file, whoever reported it, is in
+ * {@link org.openmodelica.crml.language.workspace.CrmlResource#getDiagnostics()}.
  *
  * <p>Status: skeleton. Loading and indexing are wired up; dependency binding,
  * cross-resource scoping and operator-call resolution are TODO.

@@ -66,7 +66,7 @@ Design choices, in short:
 | Namespace | Owned members | Base namespaces (inherited from) |
 |---|---|---|
 | `Class` | its variables | its superclasses (unset ones left out) |
-| `Library` | its classes, then its operators | its bound `LibraryDependency`s (unbound ones left out) |
+| `Library` | its classes, then its operators | its `superlibs` (the roots its dependency names are bound to) |
 | `Model` (a `Library`) | the members of a library, then its variables, objects and sets | as for a library |
 | `CustomOperator` | its parameters (the variables of its header) | none |
 
@@ -314,8 +314,12 @@ the class.
 ## 4. Linker: `ScopeResolver` and `DOMVisitor`
 
 - While building, `DOMVisitor.link(host, feature, id, options)` queues a
-  `LinkerTask`. `ScopeResolutionOptions.strategy` selects the strategy:
-  `DEFAULT` (the upward walk) or `CONSTRUCTOR_BINDING`.
+  `LinkerTask` and records the name in the source map
+  (`SourceMap.links`, `name`, `names`, `nameOf`), where it stays whether it
+  resolves or not; the metamodel has no attribute for it.
+  `ScopeResolutionOptions.strategy` selects the strategy: `DEFAULT` (the
+  upward walk) or `CONSTRUCTOR_BINDING`. Tasks whose host is not in the DOM
+  (a fragment a builder made but did not keep) are dropped.
 - `ScopeResolver.link`:
   1. picks the strategy from the options;
   2. calls `Scopes.resolve(host, feature, id, strategy)`;
@@ -326,15 +330,19 @@ the class.
   on others being linked first (e.g. a binding needs the constructor's
   class). The tasks left are returned as `UnresolvedLink`s, each carrying the
   last `Resolution`.
-- `CrmlWorkspace.link` turns each `UnresolvedLink` into a diagnostic at the
-  position of the host:
+- `CrmlWorkspace.link` does not report them: the stage result lists them,
+  and validation reports them. The rule `ReferenceNames` looks the name of
+  every reference that is still unset up again (the name is in the source
+  map) and reports it by the lookup status, at the position of the host.
+  `resolve()` runs it at its end, so a resolved file has these diagnostics
+  in `CrmlResource.getDiagnostics()`:
 
-  | Status | Diagnostic kind | Message |
+  | Status | Diagnostic kind (rule code) | Message |
   |---|---|---|
-  | `NOT_FOUND` | `UNRESOLVED_REFERENCE` | `Unresolved reference …` |
-  | `AMBIGUOUS` | `AMBIGUOUS_REFERENCE` | `Ambiguous reference …, it can denote: Class X of A (a.crml), Class X of B (b.crml)` |
-  | `SELF_REFERENCE` | `SELF_REFERENCE` | `'x' cannot refer to itself (Variable.…)` |
-  | `NOT_ACCESSIBLE` | `INACCESSIBLE_REFERENCE` | `'x' cannot be used here: it is the Variable x of M, and of the namespaces around this one, only constants can be used` |
+  | `NOT_FOUND` | `UNRESOLVED_REFERENCE` (15) | `Unresolved reference …` |
+  | `AMBIGUOUS` | `AMBIGUOUS_REFERENCE` (16) | `Ambiguous reference …, it can denote: Class X of A (a.crml), Class X of B (b.crml)` |
+  | `SELF_REFERENCE` | `SELF_REFERENCE` (17) | `'x' cannot refer to itself (Variable.…)` |
+  | `NOT_ACCESSIBLE` | `INACCESSIBLE_REFERENCE` (18) | `'x' cannot be used here: it is the Variable x of M, and of the namespaces around this one, only constants can be used` |
 
   An ambiguity candidate is named by the namespace that *declares* it, not
   by the namespace where it is visible (the root that inherits it), followed
@@ -381,7 +389,10 @@ use it.
   their file name.
 - `load(Path)` loads one file (once: loading it again gives the same
   resource). `load(URI, String)` and `load(String)` load text, e.g. an editor
-  buffer; loading the same URI again replaces the resource.
+  buffer; loading the same URI again replaces the resource
+  (`reload(URI, String)`). Every load invalidates the files that depend on
+  the loaded one: they are rebuilt and resolved again, and references into
+  them held outside them are cleared. See `RELINKING.md`.
 - Loading parses the file, reads its `RootHeader` from the parse tree (kind,
   name, dependency names with their positions) and builds the DOM, without
   linking. A file with syntax errors is loaded too, with a partial DOM.
@@ -393,23 +404,25 @@ use it.
 
 ### 6.2 Building dependencies
 
-`RootBuilder.parse` creates one `LibraryDependency` per name in the header,
-with `name` set and `library` unset: `flatten { A, B } union` gives two of
-them. The position of the name is recorded with
-`BuildContext.position(EObject, ParseTree)`, so dependency diagnostics point
-at the name.
+`RootBuilder.dependencies` records each name in the header, in order, in the
+source map as a name of the root's `superlibs` (`BuildContext.name`):
+`flatten { A, B } union` gives A, then B. The metamodel has no object or
+attribute for a dependency: `superlibs` is a plain reference to the roots,
+left empty by the build. The dependency diagnostics are positioned from the
+file header (`RootHeader`), not from the DOM.
 
 ### 6.3 Stages (`CrmlWorkspace.resolve()`)
 
 | Stage | Does |
 |---|---|
 | BUILD | Parse and build every file (at load time). |
-| BIND | For every resource not resolved yet, before any is linked: each `LibraryDependency` gets `library` set to `RootIndex.lookup(name).root()` when that is a `Library`. This includes the partial DOM of a `BROKEN` file, so a dependent gets what of it could be built. It stays unset when the name is missing or declared by several files. Binding reports nothing; validation does (6.4). |
+| BIND | For every resource not resolved yet, before any is linked: the root's `superlibs` is set to `RootIndex.lookup(name).root()` of each of its dependency names, in order, when that is a `Library`; a root named twice is added once. This includes the partial DOM of a `BROKEN` file, so a dependent gets what of it could be built. A name that is missing or declared by several files is left out. A root built in code (no source map) keeps its `superlibs`. Binding reports nothing; validation does (6.4). |
 | ORDER | The bound roots are ordered dependencies first: depth first over the bound dependencies, each root after the ones it depends on, a cycle cut where it closes, load order breaking ties. |
 | LINK, OPERATOR_CALLS, LIFT | Per resource, in that order. Libraries are therefore linked before the models that use them. |
+| CHECK | After all of them, for each resource of the run: the dependency problems (6.4) and the findings of the CRML rules, unresolved references included (section 4), are recorded in `CrmlResource.getDiagnostics()`, each at its position (0:0 if it has none). This is `CrmlWorkspace.validate` without EMF's own constraints, run by `RuleRunner` so that the web build (TeaVM) can run it too. |
 
-A stage that fails reports its problems as diagnostics of the resource and
-the next stages still run. A resolved resource is skipped by later calls of
+A stage that fails reports its problems as diagnostics of the resource
+(also in `getErrors()`) and the next stages still run. A resolved resource is skipped by later calls of
 `resolve()`. In tests, `InspectingWorkspace` can stop after a given stage
 (`BUILD`, `BIND`, `LINK`, `OPERATOR_CALLS`, `LIFT`) and records a
 `StageResult` per stage, e.g. a `BindResult` with each dependency and its
@@ -417,7 +430,8 @@ lookup status.
 
 ### 6.4 Dependency validation (`CrmlWorkspace.validate`)
 
-`validate` reports each problem on the dependent, at the dependency's name.
+Validation reports each problem on the dependent, at the dependency's name;
+`resolve()` records them in the diagnostics of every file it resolved.
 It reads the headers, not the DOM, so a file whose DOM was not built still
 gets its dependency problems reported.
 
@@ -467,7 +481,7 @@ is reported whether the name is used or not.
 |---|---|---|
 | two own members of a namespace (root, class, operator parameters) | error | the later member |
 | an own member of a root and a member of a `union` dependency | error | the own member |
-| members of two different dependencies of a root | error, even if unused | the later `LibraryDependency` |
+| members of two different dependencies of a root | error, even if unused | the root (`superlibs`), with the later dependency as the third data element |
 | one declaration reached through two dependencies (diamond), or a dependency listed twice | no conflict | |
 | an own member of a class and an inherited one | not checked (a redeclaration) | |
 | members of two superclasses of a class | error | the class (`superClasses`) |

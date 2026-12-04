@@ -4,6 +4,7 @@ import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.Element;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.Operator;
+import org.openmodelica.crml.model.metamodel.Type;
 
 /**
  * The kinds of members a {@link Namespace} has. A name hides only members of
@@ -13,7 +14,7 @@ import org.openmodelica.crml.model.metamodel.Operator;
 public enum MemberKind {
     /** Variables, objects and sets: the {@code Element}s, which have values. */
     VALUE,
-    /** Classes. */
+    /** Classes and types. */
     TYPE,
     /** Operators and templates. */
     OPERATOR;
@@ -27,7 +28,7 @@ public enum MemberKind {
         if (member instanceof Element) {
             return VALUE;
         }
-        if (member instanceof Class) {
+        if (member instanceof Class || member instanceof Type) {
             return TYPE;
         }
         if (member instanceof Operator) {

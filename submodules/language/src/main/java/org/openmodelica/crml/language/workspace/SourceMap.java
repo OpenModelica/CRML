@@ -15,23 +15,40 @@ import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.TerminalNode;
 import org.eclipse.emf.common.notify.Notifier;
 import org.eclipse.emf.common.notify.impl.AdapterImpl;
+import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.util.EcoreUtil;
+import org.openmodelica.crml.language.dom.util.ScopeResolutionOptions;
 import org.openmodelica.crml.model.metamodel.Sequence;
 
 import crml.language.grammar.crmlLexer;
 
 /**
  * The trace between the DOM of one file and its source: for each DOM object,
- * the parse tree node it was built from; the file's tokens, comments
- * included; and the places where the parser recovered from a syntax error
+ * the parse tree node it was built from; for each reference, the name it is
+ * written with ({@link #links links}); the file's tokens, comments included;
+ * and the places where the parser recovered from a syntax error
  * ({@link Hole holes}).
+ *
+ * <p>The names are the only record of what the source says a reference
+ * denotes: the DOM holds the reference, set or not, but not its name. They
+ * stay after linking, whether the name resolved or not, so a diagnostic can
+ * name what was not found and a reference can be linked again after the
+ * files around it changed.
  *
  * <p>Attached to its {@link CrmlResource} as an adapter, so code that only
  * has an {@link EObject} finds it through {@link #of(EObject)}. It is built
  * with the DOM and kept after resolution; objects that resolution creates
  * (operator calls) are traced to the source they replace.
+ *
+ * <p>Only objects of the DOM are traced. An object that leaves it (a
+ * Sequence replaced by the call it spells out, a fragment a builder made but
+ * did not keep) is {@link #forget forgotten}, so the map never answers with
+ * an object that is no longer in the file. Objects that are not part of the
+ * DOM yet, i.e. while they are being built, can be traced and queried.
+ * Passing an object of another resource is an error.
  *
  * <p>Positions are those of ANTLR: token indexes into the token stream, and
  * character indexes counting code points from the start of the file.
@@ -72,8 +89,39 @@ public final class SourceMap extends AdapterImpl {
         }
     }
 
+    /**
+     * The name a reference of a DOM object is written with, and how it is
+     * looked up. A many-valued reference has one per name, in source order.
+     */
+    public static final class Link {
+        private final EStructuralFeature feature;
+        private final String name;
+        private final ScopeResolutionOptions options;
+
+        Link(EStructuralFeature feature, String name, ScopeResolutionOptions options) {
+            this.feature = feature;
+            this.name = name;
+            this.options = options;
+        }
+
+        /** The reference. */
+        public EStructuralFeature feature() { return feature; }
+
+        /** The name as written; null if the parser recovered from a missing one. */
+        public String name() { return name; }
+
+        /** How the name is looked up; null for the default lookup. */
+        public ScopeResolutionOptions options() { return options; }
+
+        @Override
+        public String toString() {
+            return feature.getName() + " '" + name + "'";
+        }
+    }
+
     private final BufferedTokenStream tokens;
     private final Map<EObject, ParseTree> nodes = new IdentityHashMap<>();
+    private final Map<EObject, List<Link>> links = new IdentityHashMap<>();
     private final List<Hole> holes = new ArrayList<>();
 
     /** @param tokens the file's tokens, for comments; may be null */
@@ -122,6 +170,7 @@ public final class SourceMap extends AdapterImpl {
      */
     @java.lang.SuppressWarnings("squid:S6213") //record refers to a modelica constuct. No naming conflict on Java8.
     public void record(EObject object, ParseTree node) {
+        checkNotForeign(object);
         if (object instanceof Sequence && node != null) {
             nodes.put(object, node);
         } else if (object != null && node != null) {
@@ -131,13 +180,103 @@ public final class SourceMap extends AdapterImpl {
 
     /**
      * Records that {@code replacement} stands for {@code original} in the
-     * source, e.g. an operator call for the Sequence it was parsed from.
+     * source, e.g. an operator call for the Sequence it was parsed from, and
+     * {@link #forget forgets} {@code original}: what is left of it is no
+     * longer part of the DOM (the arguments of a call have moved into the
+     * call).
      */
     public void replace(EObject original, EObject replacement) {
-        ParseTree node = nodes.get(original);
+        checkNotForeign(original);
+        checkNotForeign(replacement);
+        ParseTree node = original == null ? null : nodes.get(original);
         if (node != null && replacement != null) {
             nodes.put(replacement, node);
         }
+        forget(original);
+    }
+
+    /**
+     * Stops tracing {@code object} and everything it contains, e.g. a subtree
+     * that is removed from the DOM or about to be built again.
+     */
+    public void forget(EObject object) {
+        if (object == null) {
+            return;
+        }
+        checkNotForeign(object);
+        nodes.remove(object);
+        links.remove(object);
+        for (TreeIterator<EObject> contents = object.eAllContents(); contents.hasNext();) {
+            EObject content = contents.next();
+            nodes.remove(content);
+            links.remove(content);
+        }
+    }
+
+    /**
+     * Stops tracing every object that is not in the resource of this map:
+     * fragments a builder made but did not keep, or objects left behind by a
+     * stage that failed half way. Call it once the DOM is in the resource,
+     * after a stage that changes it; it has no effect on a map that is not
+     * attached to a resource.
+     */
+    public void prune() {
+        Resource resource = resource();
+        if (resource != null) {
+            nodes.keySet().removeIf(object -> object.eResource() != resource);
+            links.keySet().removeIf(object -> object.eResource() != resource);
+        }
+    }
+
+    /**
+     * Records that {@code host.feature} is written {@code name} in the source.
+     * For a many-valued reference, call it once per name, in source order.
+     */
+    public void recordLink(EObject host, EStructuralFeature feature, String name, ScopeResolutionOptions options) {
+        checkNotForeign(host);
+        links.computeIfAbsent(host, h -> new ArrayList<>()).add(new Link(feature, name, options));
+    }
+
+    /** The names the references of {@code host} are written with, in the order recorded; empty if none. */
+    public List<Link> links(EObject host) {
+        checkNotForeign(host);
+        List<Link> recorded = links.get(host);
+        return recorded == null ? Collections.<Link>emptyList() : Collections.unmodifiableList(recorded);
+    }
+
+    /** The objects that have names recorded for their references, in no particular order. */
+    public List<EObject> linkHosts() {
+        return new ArrayList<>(links.keySet());
+    }
+
+    /** The names {@code host.feature} is written with, in source order; empty if none. */
+    public List<String> names(EObject host, EStructuralFeature feature) {
+        List<String> names = new ArrayList<>();
+        for (Link link : links(host)) {
+            if (link.feature() == feature) {
+                names.add(link.name());
+            }
+        }
+        return names;
+    }
+
+    /** The name {@code host.feature} is written with (the first, if several); null if none. */
+    public String name(EObject host, EStructuralFeature feature) {
+        for (Link link : links(host)) {
+            if (link.feature() == feature) {
+                return link.name();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The name {@code host.feature} is written with, from the source map of
+     * the resource {@code host} is in; null if it was not built from text.
+     */
+    public static String nameOf(EObject host, EStructuralFeature feature) {
+        SourceMap map = of(host);
+        return map == null ? null : map.name(host, feature);
     }
 
     /** Records a hole for every rule of {@code tree} in which the parser recovered from an error. */
@@ -164,6 +303,7 @@ public final class SourceMap extends AdapterImpl {
 
     /** The node {@code object} was built from, or null if it was not traced. */
     public ParseTree node(EObject object) {
+        checkNotForeign(object);
         return nodes.get(object);
     }
 
@@ -173,13 +313,18 @@ public final class SourceMap extends AdapterImpl {
      * contents; null if none of them is traced.
      */
     public Token start(EObject object) {
+        checkNotForeign(object);
+        return startOf(object);
+    }
+
+    private Token startOf(EObject object) {
         ParseTree node = nodes.get(object);
         if (node != null) {
             return first(node);
         }
         Token start = null;
         for (EObject content : object.eContents()) {
-            Token token = start(content);
+            Token token = startOf(content);
             if (token != null && (start == null || token.getTokenIndex() < start.getTokenIndex())) {
                 start = token;
             }
@@ -189,13 +334,18 @@ public final class SourceMap extends AdapterImpl {
 
     /** The last token of {@code object}, found as for {@link #start}. */
     public Token stop(EObject object) {
+        checkNotForeign(object);
+        return stopOf(object);
+    }
+
+    private Token stopOf(EObject object) {
         ParseTree node = nodes.get(object);
         if (node != null) {
             return last(node);
         }
         Token stop = null;
         for (EObject content : object.eContents()) {
-            Token token = stop(content);
+            Token token = stopOf(content);
             if (token != null && (stop == null || token.getTokenIndex() > stop.getTokenIndex())) {
                 stop = token;
             }
@@ -208,8 +358,9 @@ public final class SourceMap extends AdapterImpl {
      * container that has one: where to report a problem with it.
      */
     public Token position(EObject object) {
+        checkNotForeign(object);
         for (EObject current = object; current != null; current = current.eContainer()) {
-            Token start = start(current);
+            Token start = startOf(current);
             if (start != null) {
                 return start;
             }
@@ -225,16 +376,21 @@ public final class SourceMap extends AdapterImpl {
      * The innermost traced object whose source contains the character at
      * {@code index}: the one with the shortest source, the deeper one if two
      * are equally long. Null if no object contains it, e.g. after the last
-     * token of a file whose root is not closed.
+     * token of a file whose root is not closed. Once the map is attached to
+     * its resource, only objects in that resource are returned.
      */
     @SuppressWarnings("java:S135") // guard clauses: skip objects with no known source, then those not containing index
     public EObject objectAt(int index) {
+        Resource resource = resource();
         EObject best = null;
         int bestLength = Integer.MAX_VALUE;
         int bestDepth = -1;
         for (EObject object : nodes.keySet()) {
-            Token start = start(object);
-            Token stop = stop(object);
+            if (resource != null && object.eResource() != resource) {
+                continue;
+            }
+            Token start = startOf(object);
+            Token stop = stopOf(object);
             if (start == null || stop == null || start.getStartIndex() < 0 || stop.getStopIndex() < 0) {
                 continue;
             }
@@ -250,6 +406,28 @@ public final class SourceMap extends AdapterImpl {
             }
         }
         return best;
+    }
+
+    /** The resource this map is attached to, or null. */
+    private Resource resource() {
+        Notifier target = getTarget();
+        return target instanceof Resource ? (Resource) target : null;
+    }
+
+    /**
+     * Fails if {@code object} is in a resource other than the one of this
+     * map: its nodes and tokens would be those of another file.
+     */
+    private void checkNotForeign(EObject object) {
+        Resource resource = resource();
+        if (object == null || resource == null) {
+            return;
+        }
+        Resource own = object.eResource();
+        if (own != null && own != resource) {
+            throw new IllegalArgumentException(object.eClass().getName() + " of " + own.getURI()
+                + " is not traced by the source map of " + resource.getURI());
+        }
     }
 
     private static int depth(EObject object) {

@@ -10,6 +10,7 @@ import org.openmodelica.crml.language.util.CRMLSyntaxResultsWrapper;
 import org.openmodelica.crml.language.util.DOMWrapper;
 import org.openmodelica.crml.language.util.DiagnosticsWrapper;
 import org.openmodelica.crml.language.util.DomRun;
+import org.openmodelica.crml.language.util.ValidationWrapper;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
@@ -26,6 +27,15 @@ public abstract class DomSpecificationTest extends ReportedTest {
      * without errors; for other models, only the report is made, since
      * semantic validation does not exist yet.
      */
+    /**
+     * True to also validate the DOM and report the findings, in a
+     * "Validation" section. The findings are only reported: they do not
+     * fail the test.
+     */
+    protected boolean reportsValidation() {
+        return false;
+    }
+
     protected void checkDom(final Path fileName, final ModelExpectation expectation, final Boolean isDisabled)
             throws IOException {
         emit(fileName, "CRML model");
@@ -42,6 +52,10 @@ public abstract class DomSpecificationTest extends ReportedTest {
         }
         if (!run.errors().isEmpty()) {
             emit(DiagnosticsWrapper.of(run.errors()), "Error");
+        }
+        if (reportsValidation() && run.dom() != null) {
+            emit(ValidationWrapper.of(run.workspace().validate(run.resource()),
+                run.resource().getSourceMap(), run.errors()), "Validation");
         }
 
         // TODO: check that validation rejects the model once it is implemented.

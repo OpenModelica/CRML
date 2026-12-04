@@ -10,6 +10,7 @@ import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.TerminalNode;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EStructuralFeature;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.xtext.xbase.lib.Functions.Function0;
 
 import crml.language.grammar.crmlBaseVisitor;
@@ -21,6 +22,7 @@ import crml.language.grammar.crmlParser.DefinitionContext;
 import crml.language.grammar.crmlParser.ExpContext;
 import crml.language.grammar.crmlParser.OperatorContext;
 import crml.language.grammar.crmlParser.TemplateContext;
+import crml.language.grammar.crmlParser.Type_defContext;
 import crml.language.grammar.crmlParser.TypeContext;
 import crml.language.grammar.crmlParser.UninstantiatedElementContext;
 import crml.language.grammar.crmlParser.Var_defContext;
@@ -31,7 +33,9 @@ import org.openmodelica.crml.language.dom.builders.ExpressionBuilder;
 import org.openmodelica.crml.language.dom.builders.LiftBuilder;
 import org.openmodelica.crml.language.dom.builders.RootBuilder;
 import org.openmodelica.crml.language.dom.builders.TemplateBuilder;
+import org.openmodelica.crml.language.dom.builders.TypeBuilder;
 import org.openmodelica.crml.language.dom.builders.TypeReferenceBuilder;
+import org.openmodelica.crml.language.dom.builders.UnitBuilder;
 import org.openmodelica.crml.language.dom.builders.UserOperatorBuilder;
 import org.openmodelica.crml.language.dom.builders.VariableBuilder;
 import org.openmodelica.crml.language.dom.util.BuildResult;
@@ -40,8 +44,11 @@ import org.openmodelica.crml.language.dom.util.ScopeResolver;
 import org.openmodelica.crml.language.opcall.MixfixParser;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
+import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.SourceMap;
+import org.openmodelica.crml.model.metamodel.ConstantValue;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Sequence;
 
@@ -57,6 +64,8 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
 
     private final RootBuilder root = new RootBuilder(this);
     private final ClassBuilder cls = new ClassBuilder(this);
+    private final TypeBuilder types = new TypeBuilder(this);
+    private final UnitBuilder units = new UnitBuilder(this);
     private final VariableBuilder vars = new VariableBuilder(this);
     private final TypeReferenceBuilder typeref = new TypeReferenceBuilder(this);
     private final ExpressionBuilder exp = new ExpressionBuilder(this);
@@ -72,6 +81,17 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     /** A visitor that traces what it builds in {@code sources}. */
     public DOMVisitor(SourceMap sources) {
         this.sources = sources;
+    }
+
+    /**
+     * A visitor for a DOM built before, e.g. to unlink it: {@link #root()},
+     * {@link #operatorParser()} and {@link #resolveOperatorCalls} work on
+     * {@code root}, and what it builds is traced in {@code sources}, the map
+     * of {@code root}.
+     */
+    public DOMVisitor(SourceMap sources, EObject root) {
+        this.sources = sources;
+        this.builtRoot = root;
     }
 
     /** Where each object built so far is in the source. */
@@ -245,10 +265,22 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     @Override public BuildResult visitVar_def(Var_defContext c) { return BuildResult.wrap(vars.variable(c)); }
     @Override public BuildResult visitType(TypeContext c) { return BuildResult.wrap(typeref.reference(c)); }
     @Override public BuildResult visitClass_def(Class_defContext c) { return BuildResult.wrap(cls.buildClass(c)); }
+    @Override public BuildResult visitType_def(Type_defContext c) { return BuildResult.wrap(types.buildType(c)); }
     @Override public BuildResult visitExp(ExpContext c) { return BuildResult.wrap(exp.value(c)); }
-    @Override public BuildResult visitConstant(ConstantContext c) { return BuildResult.wrap(cnst.constant(c)); }
+    @Override public BuildResult visitConstant(ConstantContext c) { return BuildResult.wrap(constant(c)); }
     @Override public BuildResult visitOperator(OperatorContext c) { return BuildResult.wrap(userop.get(c)); }
     @Override public BuildResult visitTemplate(TemplateContext c) { return BuildResult.wrap(templates.get(c)); }
+
+    /** A constant, wrapped in a UnitCast if a unit is written after it ({@code 3 [bar]}). */
+    private org.openmodelica.crml.model.metamodel.Value constant(ConstantContext c) {
+        ConstantValue constant = cnst.constant(c);
+        if (constant == null || c.alias() == null) {
+            return constant;
+        }
+        // The cast is recorded at the whole constant; the number, at itself.
+        position(constant, c.number());
+        return units.withUnit(constant, c.alias());
+    }
 
     // Valid CRML that cannot be built yet. Each is reported, so that no part of
     // a model is left out silently; null tells the builder it was given up.
@@ -281,9 +313,64 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         return null;
     }
     
+    /** Queues the reference to be linked, and records its name in the source map. */
     @Override
     public void link(EObject host, EStructuralFeature reference, String id, ScopeResolutionOptions options) {
+        sources.recordLink(host, reference, id, options);
         crossrefTasks.add(new LinkerTask(host, reference, id, options));
+    }
+
+    @Override
+    public void name(EObject host, EStructuralFeature reference, String id) {
+        sources.recordLink(host, reference, id, null);
+    }
+
+    /**
+     * Queues a reference whose name is in the source map already to be linked
+     * again, e.g. after the files it may refer into changed. The reference
+     * should be unset; a many-valued one gets the declaration added.
+     */
+    public void relink(EObject host, EStructuralFeature reference, String id, ScopeResolutionOptions options) {
+        crossrefTasks.add(new LinkerTask(host, reference, id, options));
+    }
+
+    /**
+     * Builds {@code value} again from the source it was built from, as a new
+     * object that is not part of the DOM yet; its references are queued to
+     * be linked. The source is the node of {@code value} or, for the
+     * definition of a variable in constructor form ({@code T o (x = e)},
+     * which has none), the arguments of the variable.
+     *
+     * @return the new value; null if {@code value} was not built from the source
+     */
+    public EObject rebuild(EObject value) {
+        ParseTree node = sources.node(value);
+        if (node != null) {
+            BuildResult built = build(node);
+            return built instanceof BuildResult.SingleBuildResult
+                ? ((BuildResult.SingleBuildResult<?>) built).<EObject>result() : null;
+        }
+        Var_defContext constructorForm = constructorForm(sources, value);
+        return constructorForm == null ? null : vars.definition(constructorForm);
+    }
+
+    /** True if {@link #rebuild} can build {@code value} again from {@code sources}. */
+    public static boolean canRebuild(SourceMap sources, EObject value) {
+        return sources.node(value) != null || constructorForm(sources, value) != null;
+    }
+
+    /** The declaration whose arguments {@code value} was made from, if it is a definition in constructor form. */
+    private static Var_defContext constructorForm(SourceMap sources, EObject value) {
+        EObject container = value.eContainer();
+        if (!(container instanceof Variable) || value.eContainingFeature() != CRMLPackage.Literals.ELEMENT__DEFINITION) {
+            return null;
+        }
+        ParseTree around = sources.node(container);
+        // The variable is traced to its var_def, or to the element that wraps it.
+        Var_defContext declaration = around instanceof Var_defContext ? (Var_defContext) around
+            : around instanceof ParserRuleContext ? ((ParserRuleContext) around).getRuleContext(Var_defContext.class, 0)
+            : null;
+        return declaration != null && declaration.arg_list() != null ? declaration : null;
     }
 
     /**
@@ -294,6 +381,12 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
      * @return the references that could not be resolved; empty if all were
      */
     public List<UnresolvedLink> link(){
+        // A fragment a builder made but did not keep (e.g. while recovering
+        // from a syntax error) is not part of the DOM: its names are not linked
+        // or reported.
+        if (builtRoot != null) {
+            crossrefTasks.removeIf(task -> !EcoreUtil.isAncestor(builtRoot, task.source));
+        }
         while(crossrefTasks.removeIf(LinkerTask::apply));
 
         List<UnresolvedLink> unresolved = new ArrayList<>();
@@ -427,7 +520,7 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         }
 
         private DomModification applied() {
-            return new DomModification(host, feature, oldValue, value);
+            return new DomModification(host, feature, value);
         }
 
         @Override

@@ -15,6 +15,7 @@ import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.language.workspace.SourcePosition;
 import org.openmodelica.crml.model.metamodel.BinaryOperator;
 import org.openmodelica.crml.model.metamodel.Model;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * A dropped element fails the translation, and the error is marked on the
@@ -34,13 +35,13 @@ public class TranslationErrorMarkingTest {
         CrmlWorkspace workspace = new CrmlWorkspace();
         CrmlResource resource = workspace.load(SOURCE);
         workspace.resolve();
-        assertTrue(resource.getErrors().isEmpty(), resource.getErrors().toString());
+        assertTrue(resource.getDiagnostics(Severity.ERROR).isEmpty(), resource.getDiagnostics(Severity.ERROR).toString());
         return resource;
     }
 
     private static List<CrmlDiagnostic> translationErrors(CrmlResource resource) {
         List<CrmlDiagnostic> found = new ArrayList<CrmlDiagnostic>();
-        for (Resource.Diagnostic error : resource.getErrors()) {
+        for (Resource.Diagnostic error : resource.getDiagnostics(Severity.ERROR)) {
             if (error instanceof CrmlDiagnostic && ((CrmlDiagnostic) error).getKind() == CrmlDiagnostic.Kind.TRANSLATION) {
                 found.add((CrmlDiagnostic) error);
             }
@@ -70,7 +71,7 @@ public class TranslationErrorMarkingTest {
 
         // The trigger is marked in the CRML model, at the same position.
         List<CrmlDiagnostic> marks = translationErrors(resource);
-        assertEquals(1, marks.size(), resource.getErrors().toString());
+        assertEquals(1, marks.size(), resource.getDiagnostics(Severity.ERROR).toString());
         assertEquals(position.getLine(), marks.get(0).getLine());
         assertEquals(position.getColumn(), marks.get(0).getColumn());
         assertTrue(marks.get(0).getMessage().contains("BinaryOperator.AT"), marks.get(0).getMessage());
@@ -91,6 +92,6 @@ public class TranslationErrorMarkingTest {
         TranslationResult again = new OMCv2().translateModel(model);
 
         assertTrue(again.hasErrors());
-        assertEquals(1, translationErrors(resource).size(), resource.getErrors().toString());
+        assertEquals(1, translationErrors(resource).size(), resource.getDiagnostics(Severity.ERROR).toString());
     }
 }

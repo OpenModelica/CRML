@@ -18,7 +18,17 @@ import org.eclipse.emf.ecore.util.EObjectValidator;
 import org.openmodelica.crml.language.validation.rules.ConstructorArguments;
 import org.openmodelica.crml.language.validation.rules.NameConflicts;
 import org.openmodelica.crml.language.validation.rules.PartialClassInstantiation;
+import org.openmodelica.crml.language.validation.rules.ReferenceNames;
 import org.openmodelica.crml.language.validation.rules.UnnamedOperatorHasKeyword;
+import org.openmodelica.crml.language.validation.rules.types.AliasBrackets;
+import org.openmodelica.crml.language.validation.rules.types.AliasResolution;
+import org.openmodelica.crml.language.validation.rules.types.PartialTypeAlias;
+import org.openmodelica.crml.language.validation.rules.types.RateNotZero;
+import org.openmodelica.crml.language.validation.rules.types.RootTypeHasSIUnit;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterBindings;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterKinds;
+import org.openmodelica.crml.language.validation.rules.types.TypeParameterNames;
+import org.openmodelica.crml.language.validation.rules.types.TypeParent;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 
 /**
@@ -61,6 +71,16 @@ public class CRMLValidator extends EObjectValidator {
         rules.add(new NameConflicts());
         rules.add(new ConstructorArguments());
         rules.add(new PartialClassInstantiation());
+        rules.add(new TypeParameterNames());
+        rules.add(new TypeParameterKinds());
+        rules.add(new TypeParameterBindings());
+        rules.add(new TypeParent());
+        rules.add(new RootTypeHasSIUnit());
+        rules.add(new RateNotZero());
+        rules.add(new PartialTypeAlias());
+        rules.add(new AliasBrackets());
+        rules.add(new AliasResolution());
+        rules.add(new ReferenceNames());
         return rules;
     }
 
@@ -84,9 +104,23 @@ public class CRMLValidator extends EObjectValidator {
      * without touching the global registry.
      */
     public static Diagnostic validate(EObject root) {
+        return validate(root, null);
+    }
+
+    /**
+     * As {@link #validate(EObject)}, with options for the rules in
+     * {@code context}, e.g. {@link ReferenceNames#RENAMES}; null for none.
+     */
+    public static Diagnostic validate(EObject root, Map<Object, Object> context) {
         EValidator.Registry registry = new EValidatorRegistryImpl();
         register(registry);
-        return new Diagnostician(registry).validate(root);
+        Diagnostician diagnostician = new Diagnostician(registry);
+        if (context == null) {
+            return diagnostician.validate(root);
+        }
+        Map<Object, Object> options = diagnostician.createDefaultContext();
+        options.putAll(context);
+        return diagnostician.validate(root, options);
     }
 
     @Override

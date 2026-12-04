@@ -15,8 +15,8 @@ import org.openmodelica.crml.model.metamodel.VariableReference;
 import org.openmodelica.crml.model.metamodel.util.CRMLSwitch;
 
 /**
- * The implementation of {@code Value.inferSize()} of {@code crml.xcore}: the
- * maximum number of elements a value holds, known before the model runs, as
+ * Computes the derived feature {@code Value.inferredSize} of {@code crml.xcore}:
+ * the maximum number of elements a value holds, known before the model runs, as
  * the size of a Modelica array is.
  *
  * <ul>
