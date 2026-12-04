@@ -465,6 +465,11 @@ public class CrmlWorkspace {
         } catch (RuntimeException | StackOverflowError e) {
             report(resource, CrmlDiagnostic.of(Kind.OPERATOR_CALL, e, resource.location()), diagnostics);
         }
+        if (resource.getSourceMap() != null) {
+            // The replacements forget the Sequences they replace; this also
+            // drops the calls a failed stage built but never put in the DOM.
+            resource.getSourceMap().prune();
+        }
         for (CrmlDiagnostic error : resource.getVisitor().takeErrors()) {
             report(resource, error, diagnostics);
         }

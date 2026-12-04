@@ -10,6 +10,7 @@ import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.TerminalNode;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EStructuralFeature;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.xtext.xbase.lib.Functions.Function0;
 
 import crml.language.grammar.crmlBaseVisitor;
@@ -299,9 +300,16 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         return null;
     }
     
+    /** Queues the reference to be linked, and records its name in the source map. */
     @Override
     public void link(EObject host, EStructuralFeature reference, String id, ScopeResolutionOptions options) {
+        sources.recordLink(host, reference, id, options);
         crossrefTasks.add(new LinkerTask(host, reference, id, options));
+    }
+
+    @Override
+    public void name(EObject host, EStructuralFeature reference, String id) {
+        sources.recordLink(host, reference, id, null);
     }
 
     /**
@@ -312,6 +320,12 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
      * @return the references that could not be resolved; empty if all were
      */
     public List<UnresolvedLink> link(){
+        // A fragment a builder made but did not keep (e.g. while recovering
+        // from a syntax error) is not part of the DOM: its names are not linked
+        // or reported.
+        if (builtRoot != null) {
+            crossrefTasks.removeIf(task -> !EcoreUtil.isAncestor(builtRoot, task.source));
+        }
         while(crossrefTasks.removeIf(LinkerTask::apply));
 
         List<UnresolvedLink> unresolved = new ArrayList<>();
@@ -445,7 +459,7 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         }
 
         private DomModification applied() {
-            return new DomModification(host, feature, oldValue, value);
+            return new DomModification(host, feature, value);
         }
 
         @Override

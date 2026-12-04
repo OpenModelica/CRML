@@ -102,9 +102,12 @@ public class CrmlResource extends ResourceImpl {
         }
         if (root == null) {
             visitor = null;
+            sourceMap.prune();
             return;
         }
         getContents().add(root);
+        // Fragments the builders made but did not keep are not part of the DOM.
+        sourceMap.prune();
     }
 
     /**
