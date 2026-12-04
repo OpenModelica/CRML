@@ -33,5 +33,10 @@ model CountInside "Count the occurrences of events inside a time period"
             Line(points = {{41, -50}, {50, -50}, {50, -11}}, color = {217, 67, 180}));
           annotation(
             Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, lineColor = {0, 0, 0}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-250, 170}, {250, 110}}, textString = "%name", lineColor = {0, 0, 255}), Line(points = {{-72, 34}, {-28, 34}, {-28, 78}, {-28, 78}, {-28, 34}, {74, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Ellipse(extent = {{-38, 88}, {-18, 68}}, lineColor = {0, 140, 72}, fillColor = {0, 140, 72}, fillPattern = FillPattern.Solid), Line(points = {{-86, -32}, {-50, -32}, {-50, 12}, {60, 12}, {60, -34}, {88, -34}}, color = {28, 108, 200}), Ellipse(extent = {{4, 88}, {24, 68}}, lineColor = {0, 140, 72}, fillColor = {0, 140, 72}, fillPattern = FillPattern.Solid), Line(points = {{14, 78}, {14, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Ellipse(extent = {{64, 88}, {84, 68}}, lineColor = {0, 140, 72}, fillColor = {0, 140, 72}, fillPattern = FillPattern.Solid), Line(points = {{74, 78}, {74, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Ellipse(extent = {{-82, 88}, {-62, 68}}, lineColor = {0, 140, 72}, fillColor = {0, 140, 72}, fillPattern = FillPattern.Solid), Line(points = {{-72, 78}, {-72, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Ellipse(extent = {{-38, 22}, {-18, 2}}, lineColor = {0, 140, 72}, fillPattern = FillPattern.Solid, fillColor = {255, 255, 255}), Ellipse(extent = {{4, 22}, {24, 2}}, lineColor = {0, 140, 72}, fillPattern = FillPattern.Solid, fillColor = {255, 255, 255}), Line(points = {{-86, -80}, {-30, -80}, {-30, -66}, {12, -66}, {12, -54}, {76, -54}, {76, -54}}, color = {244, 125, 35})}),
-            Diagram(coordinateSystem(preserveAspectRatio = false)));
+            Diagram(coordinateSystem(preserveAspectRatio = false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
         end CountInside;

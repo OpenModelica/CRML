@@ -16,5 +16,10 @@ partial block RealFunction
             pre(tl.timePeriod) = false;
             annotation(
               Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, -100}, {100, 100}}, lineColor = {0, 0, 0}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-92, 44}, {88, -36}}, lineColor = {0, 0, 0}, textString = "f", textStyle = {TextStyle.Italic})}),
-              Diagram(coordinateSystem(preserveAspectRatio = false)));
+              Diagram(coordinateSystem(preserveAspectRatio = false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
           end RealFunction;

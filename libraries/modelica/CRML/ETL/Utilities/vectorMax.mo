@@ -14,7 +14,10 @@ function vectorMax "Returns the largest element of a vector"
         b := B[last];
         i := I[last];
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <h4>Syntax</h4>
 <p style=\"margin-left: 30px;\">(b, i) = v<b>ectorMax </b>(A, first, last); </p>
 <h4>Description</h4>
@@ -32,5 +35,6 @@ i = 5;
 returns 
 b = 5;
 i = 9;</pre>
-</html>"));
+</html>"),
+    version = "1.0");
       end vectorMax;

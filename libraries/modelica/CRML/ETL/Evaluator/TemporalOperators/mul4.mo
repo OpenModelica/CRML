@@ -7,4 +7,10 @@ function mul4 "Boolean filter"
           output Boolean4 y;
         algorithm
           y := TruthTables.mul4[Integer(x1), Integer(x2)];
-        end mul4;
+        annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end mul4;

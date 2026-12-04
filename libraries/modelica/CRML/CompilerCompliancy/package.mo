@@ -64,5 +64,10 @@ package CompilerCompliancy
           lineColor={215,215,215},
           fillColor={215,215,215},
           fillPattern=FillPattern.Solid,
-          rotation=45)}));
+          rotation=45)}),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
   end CompilerCompliancy;

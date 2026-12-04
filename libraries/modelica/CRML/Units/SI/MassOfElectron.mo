@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type MassOfElectron = Real(final quantity = "Mass", final unit = "kg");
+type MassOfElectron = Real(final quantity = "Mass", final unit = "kg") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

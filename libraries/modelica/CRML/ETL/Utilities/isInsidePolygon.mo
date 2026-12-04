@@ -99,7 +99,10 @@ function isInsidePolygon "Determines whether a point is inside a polygon"
         insidePolygon := mod(i, 2);
         annotation(
           Diagram(graphics = {Ellipse(extent = {{-24, -6}, {-22, -8}}, lineColor = {28, 108, 200}, fillColor = {28, 108, 200}, fillPattern = FillPattern.Solid), Polygon(points = {{-92, -4}, {-64, 24}, {-60, -14}, {-42, 24}, {-24, -34}, {60, -44}, {2, 8}, {44, 18}, {8, 84}, {-74, 82}, {-92, -4}}, lineColor = {238, 46, 47}, fillColor = {28, 108, 200}, fillPattern = FillPattern.None), Text(extent = {{-56, 80}, {-2, 74}}, lineColor = {238, 46, 47}, textString = "Polygon"), Text(extent = {{-50, -10}, {4, -16}}, lineColor = {28, 108, 200}, textString = "Point")}),
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <h4>Syntax</h4>
 <p style=\"margin-left: 30px;\">z = <b>isInsidePolygon </b>(point, polygon, eps); </p>
 <h4>Description</h4>
@@ -111,5 +114,6 @@ function isInsidePolygon "Determines whether a point is inside a polygon"
 <h4>Example</h4>
 <p style=\"margin-left: 30px;\">z = isInsidePolygon (<code>{-23,&nbsp;-7}, {{-92,-4},{-64,24},{-60,-14},{-42,24},{-24,-34},{60,-44},{2,8},{44,18},{8,84},{-74,82}});</code></p>
 <pre>returns z &gt; 0.5; (cf. graphics in diagram layer)</pre>
-</html>"));
+</html>"),
+    version = "1.0");
       end isInsidePolygon;
