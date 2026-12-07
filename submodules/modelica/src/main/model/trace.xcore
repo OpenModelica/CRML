@@ -17,6 +17,77 @@ class TraceModel {
      * The links of the trace, one per generated element.
      */
     contains TraceLink[] links
+
+    /*
+     * The links of kind {@code kind}, in trace order; all links if
+     * {@code kind} is null.
+     */
+    op TraceLink[] linksOfKind(TraceLinkKind kind) {
+        links.filter[kind === null || it.kind === kind].toEList
+    }
+
+    /*
+     * The links from the CRML element {@code element}, in trace order; empty
+     * if nothing was generated from it.
+     */
+    op TraceLink[] linksFrom(EObject element) {
+        linksFrom(element, null)
+    }
+    /*
+     * The links of kind {@code kind} from the CRML element {@code element},
+     * in trace order; links of any kind if {@code kind} is null.
+     */
+    op TraceLink[] linksFrom(EObject element, TraceLinkKind kind) {
+        links.filter[crml === element && (kind === null || it.kind === kind)].toEList
+    }
+    /*
+     * The links to the generated Modelica element {@code element}, in trace
+     * order; empty if it was not traced.
+     */
+    op TraceLink[] linksTo(EObject element) {
+        linksTo(element, null)
+    }
+    /*
+     * The links of kind {@code kind} to the generated Modelica element
+     * {@code element}, in trace order; links of any kind if {@code kind} is
+     * null.
+     */
+    op TraceLink[] linksTo(EObject element, TraceLinkKind kind) {
+        links.filter[modelica === element && (kind === null || it.kind === kind)].toEList
+    }
+
+    /*
+     * The Modelica elements generated from the CRML element {@code element},
+     * in trace order: the {@link TraceLink#getModelica() modelica} ends of
+     * {@link #linksFrom(EObject) its links}, unset ones left out.
+     */
+    op EObject[] modelicaOf(EObject element) {
+        modelicaOf(element, null)
+    }
+    /*
+     * The Modelica elements generated from the CRML element {@code element}
+     * by links of kind {@code kind}, in trace order, unset ones left out; by
+     * links of any kind if {@code kind} is null.
+     */
+    op EObject[] modelicaOf(EObject element, TraceLinkKind kind) {
+        linksFrom(element, kind).map[modelica].filterNull.toEList
+    }
+    /*
+     * The CRML elements the Modelica element {@code element} was generated
+     * from, in trace order: the {@link TraceLink#getCrml() crml} ends of
+     * {@link #linksTo(EObject) its links}, unset ones left out.
+     */
+    op EObject[] crmlOf(EObject element) {
+        crmlOf(element, null)
+    }
+    /*
+     * The CRML elements the Modelica element {@code element} was generated
+     * from by links of kind {@code kind}, in trace order, unset ones left
+     * out; by links of any kind if {@code kind} is null.
+     */
+    op EObject[] crmlOf(EObject element, TraceLinkKind kind) {
+        linksTo(element, kind).map[crml].filterNull.toEList
+    }
 }
 
 /*
