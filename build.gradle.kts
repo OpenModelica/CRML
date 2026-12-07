@@ -37,11 +37,6 @@ allprojects {
     }
 }
 
-// The GitHub Packages repository that hosts emf-mermaid is declared in
-// :model, the one project that can use it, and only the optional
-// generateMermaid task resolves anything from it. Building the project needs
-// no GitHub credentials.
-
 subprojects {
     plugins.apply("java")
 

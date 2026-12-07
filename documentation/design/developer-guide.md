@@ -278,7 +278,6 @@ Tests: `TypeInferenceTest` builds values with `CRMLFactory` and reports each cas
 |---|---|
 | `:model:build` | Runs the Xcore generator, then compiles. This happens automatically before `compileJava`. |
 | `:model:generateGenModel` | Writes `build/generated/model.genmodel`. For inspection only. |
-| `:model:generateMermaid` | Writes a Mermaid class diagram of the whole metamodel to `build/generated/crml-diagram.mmd`. It needs GitHub Packages credentials (`gpr.user`/`gpr.key` or `GITHUB_ACTOR`/`GITHUB_TOKEN`) for `emf-mermaid`; no other task needs them. |
 
 ### Development flow
 
