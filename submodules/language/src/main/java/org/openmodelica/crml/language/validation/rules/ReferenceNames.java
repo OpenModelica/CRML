@@ -11,6 +11,7 @@ import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.openmodelica.crml.language.dom.util.ScopeResolver;
+import org.openmodelica.crml.language.scope.MemberAccessScopeStrategy;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.scope.ScopeEntry;
 import org.openmodelica.crml.language.validation.ValidationRule;
@@ -189,10 +190,26 @@ public class ReferenceNames extends ValidationRule<EObject> {
             : warning(diagnostics, message, host, feature);
     }
 
-    /** Reports an unset reference, written {@code written}, by what its name denotes. */
+    /**
+     * Reports an unset reference, written {@code written}, by what its name
+     * denotes. A member segment of a path is reported only if the segment
+     * before it is an object of a known class: otherwise that segment, its
+     * type reference or {@link MemberSegmentOwner} is reported, and the
+     * segments after it are not (PATH_ACCESS_SPEC.md, section 10).
+     */
     private boolean unset(EObject host, EStructuralFeature feature, String written, Resolution resolution,
             DiagnosticChain diagnostics) {
         String reference = "'" + written + "' (" + host.eClass().getName() + "." + feature.getName() + ")";
+        if (feature == CRMLPackage.Literals.MEMBER_SEGMENT__MEMBER) {
+            org.openmodelica.crml.model.metamodel.Class owner = MemberAccessScopeStrategy.ownerClass(host);
+            if (owner == null) {
+                return true;
+            }
+            if (resolution.status() == Resolution.Status.NOT_FOUND) {
+                return error(UNRESOLVED, diagnostics, "Class '" + owner.getName() + "' has no member '" + written
+                    + "'", host, feature);
+            }
+        }
         switch (resolution.status()) {
             case FOUND:
                 return error(diagnostics, "'" + written + "' is not linked, but denotes "

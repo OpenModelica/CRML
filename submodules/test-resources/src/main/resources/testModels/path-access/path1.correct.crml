@@ -1,0 +1,32 @@
+// -------------------------------------------------------------------------
+// Paths to members of objects: sys.main.cav (PATH_ACCESS_SPEC.md)
+// -------------------------------------------------------------------------
+
+model Plant is {
+    class Valve is {
+        Boolean open is external;
+    };
+    class Pump is {
+        Boolean cav is external;
+        Real temp is external;
+        Valve {} valves;
+        Boolean nocav is not cav;
+    };
+    class CoolingSystem is {
+        Pump main;
+        Pump {} pumps;
+        Boolean mainOk is main.nocav;            // first segment: a member of the class
+        Boolean allOk is and pumps.nocav;        // a set of objects, aggregated
+        Boolean {} allOpen is pumps.valves.open; // a set member in the middle: flat
+    };
+    class BigSystem is {
+        Boolean bigOk is main.cav;               // first segment: an inherited member
+    } extends CoolingSystem;
+    Operator [ Boolean ] 'hot' Pump p = p.temp > 80; // first segment: an operator parameter
+    Boolean r1 is sys.main.cav;                  // written before sys is declared
+    Pump p1 is new Pump (cav is false);
+    CoolingSystem sys is new CoolingSystem (main is p1, mainOk is p1.nocav); // p1: not looked up in the class
+    Boolean r2 is and sys.pumps.nocav;
+    Boolean r3 is 'hot' sys.main;                // a path that ends in an object, as an operand
+    Boolean r4 is p1;                            // a single name: no segments
+};

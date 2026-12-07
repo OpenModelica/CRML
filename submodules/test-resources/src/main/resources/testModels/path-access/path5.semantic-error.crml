@@ -1,0 +1,11 @@
+// -------------------------------------------------------------------------
+// Paths: members are looked up in the declared class (Pump), not in the
+// class of the object (CentrifugalPump).
+// -------------------------------------------------------------------------
+
+model Path5 is {
+    class Pump is { Boolean nocav is external; };
+    class CentrifugalPump is { Boolean extra is external; } extends Pump;
+    Pump q is new CentrifugalPump;
+    Boolean ok is q.extra;
+};

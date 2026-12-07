@@ -1,5 +1,6 @@
 package org.openmodelica.crml.model.base.typing;
 
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.metamodel.BinaryOperator;
 import org.openmodelica.crml.model.metamodel.ConstantValue;
 import org.openmodelica.crml.model.metamodel.IfValue;
@@ -57,10 +58,10 @@ public final class UnitInference extends CRMLSwitch<Unit> {
         return Unit.of(object.getUnit());
     }
 
-    /** The declared type of the variable. */
+    /** The declared type of the variable, or of the last member of a path. */
     @Override
     public Unit caseVariableReference(VariableReference object) {
-        Variable variable = object.getVariable();
+        Variable variable = PathSupport.lastVariable(object);
         if (variable == null) {
             return Unit.UNKNOWN;
         }

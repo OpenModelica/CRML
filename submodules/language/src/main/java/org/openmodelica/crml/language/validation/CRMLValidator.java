@@ -16,6 +16,7 @@ import org.eclipse.emf.ecore.impl.EValidatorRegistryImpl;
 import org.eclipse.emf.ecore.util.Diagnostician;
 import org.eclipse.emf.ecore.util.EObjectValidator;
 import org.openmodelica.crml.language.validation.rules.ConstructorArguments;
+import org.openmodelica.crml.language.validation.rules.MemberSegmentOwner;
 import org.openmodelica.crml.language.validation.rules.NameConflicts;
 import org.openmodelica.crml.language.validation.rules.PartialClassInstantiation;
 import org.openmodelica.crml.language.validation.rules.ReferenceNames;
@@ -80,6 +81,7 @@ public class CRMLValidator extends EObjectValidator {
         rules.add(new PartialTypeAlias());
         rules.add(new AliasBrackets());
         rules.add(new AliasResolution());
+        rules.add(new MemberSegmentOwner());
         rules.add(new ReferenceNames());
         return rules;
     }

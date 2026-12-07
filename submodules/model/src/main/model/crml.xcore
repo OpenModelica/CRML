@@ -19,6 +19,7 @@ package org.openmodelica.crml.model.metamodel
 // value that needs arguments, or that changes the model, stays an operation.
 import org.openmodelica.crml.model.base.NamespaceSupport
 import org.openmodelica.crml.model.base.OperatorSupport
+import org.openmodelica.crml.model.base.PathSupport
 import org.openmodelica.crml.model.base.TypeSupport
 import org.openmodelica.crml.model.base.typing.TypeInference
 import org.openmodelica.crml.model.base.typing.SizeInference
@@ -972,13 +973,68 @@ abstract class Value {
 }
 
 /*
- * Reference to a {@link Variable} by its name.
+ * Element of a path ({@code sys.pumps.nocav}): its first segment, a
+ * {@link VariableReference}, or a {@link MemberSegment}. Holds the rest of the
+ * path. See {@code submodules/language/PATH_ACCESS_SPEC.md}.
  */
-class VariableReference extends Value {
+abstract class PathElement {
     /*
-     * The referenced variable.
+     * The next segment of the path, or null for the last one.
+     */
+    contains MemberSegment next opposite previous
+}
+
+/*
+ * Reference to a {@link Variable} by its name, followed by the members of a
+ * path if any ({@code sys.pumps.nocav}). Its value is the value of the whole
+ * path; without {@link #getNext() segments}, the value of the variable.
+ */
+class VariableReference extends Value, PathElement {
+    /*
+     * The referenced variable: the first segment of the path.
      */
     refers Variable variable
+    /*
+     * The member segments of the path, in text order: {@code next}, its
+     * {@code next}, and so on. Empty for a single name. Derived from
+     * {@code next}.
+     */
+    refers derived MemberSegment[] segments get {
+        PathSupport.segments(this)
+    }
+}
+
+/*
+ * A member of the object, or of each object, that the path before it denotes
+ * ({@code .nocav} in {@code sys.pumps.nocav}). If that path is a set of
+ * objects, the path up to here is the multiset of this member of every
+ * element, flattened if the member is a set too.
+ * MULTISET: one entry per object reached, duplicates kept; the CRML
+ * specification says a set has no duplicates. Open to revision, see
+ * PATH_ACCESS_SPEC.md, section 5.4.
+ * Not a {@link Value}: only the {@link VariableReference} of a path is an
+ * expression.
+ */
+class MemberSegment extends PathElement {
+    /*
+     * The member: a {@link Variable} of the class that the
+     * {@link #getOwnerVariable() owner variable} is declared to be. Null until
+     * linked, and if the name does not resolve.
+     */
+    refers Variable member
+    /*
+     * The previous element of the path: the {@link VariableReference}, or the
+     * previous segment.
+     */
+    container transient PathElement previous opposite next
+    /*
+     * The declaration of the previous segment: the variable of the
+     * {@link VariableReference}, or the member of the previous segment; null
+     * if that is not linked. Derived from {@code previous}.
+     */
+    refers derived Variable ownerVariable get {
+        PathSupport.ownerVariable(this)
+    }
 }
 
 /*

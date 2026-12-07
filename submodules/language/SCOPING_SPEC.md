@@ -25,7 +25,8 @@ The code is in:
 Not covered (see also section 10):
 - positions in the source text (content assist at a cursor, the LSP);
 - a library path on the command line (section 6.5);
-- member access (`tank.level`) and dotted paths (`L.X`).
+- namespace paths (`L.X`); member access (`tank.level`) is specified in
+  [PATH_ACCESS_SPEC.md](PATH_ACCESS_SPEC.md) (strategy in section 3.6).
 
 ## 1. Overview
 
@@ -56,7 +57,7 @@ Design choices, in short:
 | Result of *resolve* | Found, ambiguous (with the candidates), self-reference, not accessible (with the reason), or not found. The linker reports each differently. |
 | Lookup | Upwards through the enclosing namespaces, with Modelica's visibility: a namespace sees its own and inherited members, and of the namespaces around it only classes, operators and constants. |
 | Declaration order | Does not matter. A declaration cannot refer to itself. |
-| Where lookup starts | Pluggable per reference (`ScopeStrategy`). Constructor bindings use their own strategy; member access will be another. |
+| Where lookup starts | Pluggable per reference (`ScopeStrategy`). Constructor bindings and the member segments of paths use their own strategies. |
 | State | None. Nothing is cached: the linker changes the DOM, so every call computes its result from the current DOM. |
 
 ## 2. The namespace metamodel (`:model`)
@@ -311,6 +312,21 @@ Used for `Binding.element` inside a `ConstructorValue`
 There is no upward walk and no self-reference: a binding names a member of
 the class.
 
+### 3.6 Member-access strategy (`MemberAccessScopeStrategy`)
+
+Used for `MemberSegment.member`, a member of a path (`sys.pumps.nocav`, see
+[PATH_ACCESS_SPEC.md](PATH_ACCESS_SPEC.md)):
+- the entries are `cls.getMembers()`, inherited variables included, where
+  `cls` is the class the previous segment is declared to be
+  (`PathSupport.classOf(segment.getOwnerVariable())`), whether that segment
+  is one object or a set of objects;
+- otherwise the entries are empty and *resolve* reports `NOT_FOUND`: while
+  the previous segment or its type is not linked yet, in which case the
+  linker retries later (section 4), and if its type is not a class.
+
+There is no upward walk and no self-reference. The first segment of a path is
+the `VariableReference` itself, linked with the default strategy.
+
 ## 4. Linker: `ScopeResolver` and `DOMVisitor`
 
 - While building, `DOMVisitor.link(host, feature, id, options)` queues a
@@ -318,7 +334,7 @@ the class.
   (`SourceMap.links`, `name`, `names`, `nameOf`), where it stays whether it
   resolves or not; the metamodel has no attribute for it.
   `ScopeResolutionOptions.strategy` selects the strategy: `DEFAULT` (the
-  upward walk) or `CONSTRUCTOR_BINDING`. Tasks whose host is not in the DOM
+  upward walk), `CONSTRUCTOR_BINDING` or `MEMBER_ACCESS`. Tasks whose host is not in the DOM
   (a fragment a builder made but did not keep) are dropped.
 - `ScopeResolver.link`:
   1. picks the strategy from the options;
@@ -542,8 +558,8 @@ Page numbers are those of `documentation/crml_specification/CRML_specification_v
 
 ## 10. Not supported yet
 
-- Member access (`o.a`, including `o.a is v` as a target) and dotted paths;
-  a `ScopeStrategy` for them would plug in like the constructor-binding one.
+- Namespace paths (`L.X`) and paths as targets (`o.a is v`). Member access
+  in expressions is supported (section 3.6, PATH_ACCESS_SPEC.md).
 - Reaching a model-level instance from inside a class (D2), e.g. through
   Modelica's `inner`/`outer`.
 - Operator overloading (D4) and library constants (D5).

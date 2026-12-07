@@ -76,6 +76,7 @@ public final class ScatteredValueTransformer implements Modelica {
             return collectLiteral(ctx, (Set<?>) v);
         }
         if (v instanceof VariableReference) {
+            ValueTransformer.rejectPath((VariableReference) v);
             Variable variable = ((VariableReference) v).getVariable();
             if (variable != null && variable.getDefinition() instanceof Set<?>) {
                 // Declared as an array of its element type by VariableTransformer.

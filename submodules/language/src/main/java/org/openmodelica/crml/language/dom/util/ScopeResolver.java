@@ -6,6 +6,7 @@ import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.EStructuralFeature;
 import org.openmodelica.crml.language.dom.util.ScopeResolutionOptions.ResolutionStrategy;
 import org.openmodelica.crml.language.scope.ConstructorBindingScopeStrategy;
+import org.openmodelica.crml.language.scope.MemberAccessScopeStrategy;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.scope.ScopeStrategy;
 import org.openmodelica.crml.language.scope.Scopes;
@@ -17,6 +18,7 @@ import org.openmodelica.crml.language.scope.Scopes;
 public class ScopeResolver {
     private final Scopes scopes;
     private final ScopeStrategy constructorBinding = new ConstructorBindingScopeStrategy();
+    private final ScopeStrategy memberAccess = new MemberAccessScopeStrategy();
 
     public ScopeResolver() {
         this(new Scopes());
@@ -57,6 +59,9 @@ public class ScopeResolver {
     private ScopeStrategy strategy(ScopeResolutionOptions options) {
         if (options != null && options.strategy == ResolutionStrategy.CONSTRUCTOR_BINDING) {
             return constructorBinding;
+        }
+        if (options != null && options.strategy == ResolutionStrategy.MEMBER_ACCESS) {
+            return memberAccess;
         }
         return scopes.upward();
     }

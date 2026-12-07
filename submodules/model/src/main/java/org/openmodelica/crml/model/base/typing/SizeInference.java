@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.eclipse.emf.ecore.EObject;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.metamodel.BuiltinType;
 import org.openmodelica.crml.model.metamodel.IfValue;
 import org.openmodelica.crml.model.metamodel.Liftable;
@@ -112,8 +113,17 @@ public final class SizeInference extends CRMLSwitch<Integer> {
         return object.getElements().size();
     }
 
+    /**
+     * A set variable, or a path whose first segment is a set of objects: as
+     * many as the variable's definition. A path with a member declared as a
+     * set: null for now; it could be the sum over the objects reached
+     * (PATH_ACCESS_SPEC.md, section 8.2).
+     */
     @Override
     public Integer caseVariableReference(VariableReference object) {
+        if (PathSupport.hasSetValuedMember(object)) {
+            return null;
+        }
         Variable variable = object.getVariable();
         if (variable == null || !visiting.add(variable)) {
             return null;

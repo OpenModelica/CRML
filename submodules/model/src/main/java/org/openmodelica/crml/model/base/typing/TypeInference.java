@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.eclipse.emf.ecore.EObject;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.base.typing.operators.BinaryRule;
 import org.openmodelica.crml.model.base.typing.operators.UnaryRule;
 import org.openmodelica.crml.model.base.typing.operators.binary.BinaryOperatorTyping;
@@ -161,9 +162,27 @@ public final class TypeInference extends CRMLSwitch<ValueType> {
         return ValueType.of(BuiltinType.REAL);
     }
 
+    /**
+     * A single name: the declared type of its variable. A path
+     * ({@code a.b.c}): the declared type of its last member, as a set if any
+     * segment is declared as a set (PATH_ACCESS_SPEC.md, sections 5.2 and 8.2);
+     * {@link ValueType#UNKNOWN} if a link on the way is not set, or if the
+     * last member's type is unknown (e.g. it is an object).
+     */
     @Override
     public ValueType caseVariableReference(VariableReference object) {
-        return declaredType(object.getVariable());
+        if (object.getNext() == null) {
+            return declaredType(object.getVariable());
+        }
+        Variable last = PathSupport.lastVariable(object);
+        if (last == null) {
+            return ValueType.UNKNOWN;
+        }
+        ValueType member = toType(last.getDomain());
+        if (member.isUnknown()) {
+            return ValueType.UNKNOWN;
+        }
+        return PathSupport.setValued(object) ? member.asSet() : member;
     }
 
     /**

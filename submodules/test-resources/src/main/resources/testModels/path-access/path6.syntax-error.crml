@@ -1,0 +1,9 @@
+// -------------------------------------------------------------------------
+// Paths: CRML has no indexing (PATH_ACCESS_SPEC.md, section 3).
+// -------------------------------------------------------------------------
+
+model Path6 is {
+    class Pump is { Boolean cav is external; };
+    Pump {} pumps;
+    Boolean r is pumps[1].cav;
+};

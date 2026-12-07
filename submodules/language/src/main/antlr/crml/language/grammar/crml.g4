@@ -94,7 +94,10 @@ var_qualifier : 'fixed'; //TODO: is this something that is now the constant?
 // WARNING: note that if a single value is provided in parenthesis, it may look like an arg_list, but it is a sub-expression
 arg_list : '(' (id ('='| 'is') exp) (',' id ('='| 'is') exp)* ')' ; //TODO
 
-crml_component_reference : '.'? id array_subscripts? ( '.' id array_subscripts? )* ; //TODO ???
+// A path to a member of an object: a name followed by one or more members
+// (sys.pumps.nocav). A single name is the id alternative of exp. No
+// subscripts: CRML has no indexing (see PATH_ACCESS_SPEC.md, section 3).
+crml_component_reference : id ( '.' id )+ ;
 
 type :   (builtin_type | id ) isset=empty_set?;
 
@@ -225,14 +228,6 @@ builtin_op : 'and' | '*' | '+' | '-' | '/' | 'with' | 'master' | 'on' | 'filter'
 
 
 
-
-array_subscripts :
-  '[' subscript ( ',' subscript )* ']'
-  ;
-
-subscript :
-  ':' | exp
-  ;
 
 id: IDENT;
 user_keyword : USER_KEYWORD;
