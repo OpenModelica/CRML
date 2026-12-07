@@ -11,6 +11,10 @@ import org.eclipse.emf.common.util.BasicEList;
 import org.eclipse.emf.common.util.ECollections;
 import org.eclipse.emf.common.util.EList;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EStructuralFeature;
+import org.eclipse.emf.ecore.InternalEObject;
+import org.eclipse.emf.ecore.util.EcoreEList;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.CustomOperator;
 import org.openmodelica.crml.model.metamodel.Library;
@@ -22,7 +26,8 @@ import org.openmodelica.crml.model.metamodel.Variable;
 
 /**
  * The implementation of {@link CrmlObject}, {@link Namespace} and the
- * namespace operations of {@code crml.xcore}, which call these methods.
+ * namespace operations and derived features of {@code crml.xcore}, which
+ * call these methods.
  *
  * <p>Nothing is cached: the linker changes superclasses and dependencies
  * while it runs, so every call computes its result from the current DOM.
@@ -47,61 +52,63 @@ public final class NamespaceSupport {
     }
 
     // ---------------------------------------------------------------------
-    // Owned members, per type
+    // Owned members and base namespaces: derived features of Namespace
     // ---------------------------------------------------------------------
 
-    /** The variables of a class. */
-    public static EList<NamedEntity> ownedMembers(Class cls) {
-        return unmodifiable(cls.getVariables());
-    }
-
-    /** The classes, the types, then the operators of a library. */
-    public static EList<NamedEntity> ownedMembers(Library library) {
+    /**
+     * {@link Namespace#getOwnedMembers()}, per type. An unmodifiable list of
+     * the {@code ownedMembers} feature of {@code namespace}, as EMF expects of
+     * a derived reference.
+     */
+    public static EList<NamedEntity> ownedMembers(Namespace namespace) {
         List<NamedEntity> members = new ArrayList<>();
-        members.addAll(library.getClasses());
-        members.addAll(library.getTypes());
-        members.addAll(library.getOperators());
-        return unmodifiable(members);
-    }
-
-    /** The members of a library, then the variables, objects and sets of a model. */
-    public static EList<NamedEntity> ownedMembers(Model model) {
-        List<NamedEntity> members = new ArrayList<>(ownedMembers((Library) model));
-        members.addAll(model.getVariables());
-        members.addAll(model.getObjects());
-        members.addAll(model.getSets());
-        return unmodifiable(members);
-    }
-
-    /** The parameters of an operator: the variables of its header. */
-    public static EList<NamedEntity> ownedMembers(CustomOperator operator) {
-        return unmodifiable(operator.getVariables());
-    }
-
-    // ---------------------------------------------------------------------
-    // Base namespaces, per type
-    // ---------------------------------------------------------------------
-
-    /** The superclasses of a class, unset ones left out. */
-    public static EList<Namespace> baseNamespaces(Class cls) {
-        List<Namespace> bases = new ArrayList<>();
-        for (Class superClass : cls.getSuperClasses()) {
-            if (superClass != null) {
-                bases.add(superClass);
+        if (namespace instanceof Class) {
+            members.addAll(((Class) namespace).getVariables());
+        } else if (namespace instanceof Library) {
+            Library library = (Library) namespace;
+            members.addAll(library.getClasses());
+            members.addAll(library.getTypes());
+            members.addAll(library.getOperators());
+            if (library instanceof Model) {
+                Model model = (Model) library;
+                members.addAll(model.getVariables());
+                members.addAll(model.getObjects());
+                members.addAll(model.getSets());
             }
+        } else if (namespace instanceof CustomOperator) {
+            members.addAll(((CustomOperator) namespace).getVariables());
         }
-        return unmodifiable(bases);
+        return derived(namespace, CRMLPackage.Literals.NAMESPACE__OWNED_MEMBERS, members);
     }
 
-    /** The libraries and models a root depends on: its {@code superlibs}. */
-    public static EList<Namespace> baseNamespaces(Library library) {
-        return unmodifiable(new ArrayList<Namespace>(library.getSuperlibs()));
+    /**
+     * {@link Namespace#getBaseNamespaces()}, per type: the superclasses of a
+     * class that are set, the {@code superlibs} of a library or model, none
+     * for an operator. An unmodifiable list of the {@code baseNamespaces}
+     * feature of {@code namespace}, as EMF expects of a derived reference.
+     */
+    public static EList<Namespace> baseNamespaces(Namespace namespace) {
+        List<Namespace> bases = new ArrayList<>();
+        if (namespace instanceof Class) {
+            for (Class superClass : ((Class) namespace).getSuperClasses()) {
+                if (superClass != null) {
+                    bases.add(superClass);
+                }
+            }
+        } else if (namespace instanceof Library) {
+            bases.addAll(((Library) namespace).getSuperlibs());
+        }
+        return derived(namespace, CRMLPackage.Literals.NAMESPACE__BASE_NAMESPACES, bases);
     }
 
-    /** None: an operator inherits nothing. */
-    @SuppressWarnings("java:S1172") // parameter selects the overload backing CustomOperator.getBaseNamespaces() in crml.xcore
-    public static EList<Namespace> baseNamespaces(CustomOperator operator) {
-        return ECollections.emptyEList();
+    /**
+     * An unmodifiable list of the derived feature {@code feature} of
+     * {@code owner}, holding {@code values}, as EMF expects of a derived
+     * reference.
+     */
+    private static <T> EList<T> derived(Namespace owner, EStructuralFeature feature, List<T> values) {
+        return new EcoreEList.UnmodifiableEList<>((InternalEObject) owner, feature, values.size(),
+            values.toArray());
     }
 
     // ---------------------------------------------------------------------
@@ -210,27 +217,32 @@ public final class NamespaceSupport {
 
     /** The variables of a class, then the inherited ones it does not redeclare. */
     public static EList<Variable> allVariables(Class cls) {
-        return ofType(cls.getMembers(), Variable.class);
+        return derived(cls, CRMLPackage.Literals.CLASS__ALL_VARIABLES,
+            ofType(cls.getMembers(), Variable.class));
     }
 
     /** The variables of a model, then those of the models it depends on that it does not redeclare. */
     public static EList<Variable> allVariables(Model model) {
-        return ofType(model.getMembers(), Variable.class);
+        return derived(model, CRMLPackage.Literals.MODEL__ALL_VARIABLES,
+            ofType(model.getMembers(), Variable.class));
     }
 
     /** The classes of a library, then those of its dependencies that it does not redeclare. */
     public static EList<Class> allClasses(Library library) {
-        return ofType(library.getMembers(), Class.class);
+        return derived(library, CRMLPackage.Literals.LIBRARY__ALL_CLASSES,
+            ofType(library.getMembers(), Class.class));
     }
 
     /** The types of a library, then those of its dependencies that it does not redeclare. */
     public static EList<Type> allTypes(Library library) {
-        return ofType(library.getMembers(), Type.class);
+        return derived(library, CRMLPackage.Literals.LIBRARY__ALL_TYPES,
+            ofType(library.getMembers(), Type.class));
     }
 
     /** The operators of a library, then those of its dependencies that it does not redeclare. */
     public static EList<Operator> allOperators(Library library) {
-        return ofType(library.getMembers(), Operator.class);
+        return derived(library, CRMLPackage.Literals.LIBRARY__ALL_OPERATORS,
+            ofType(library.getMembers(), Operator.class));
     }
 
     /**
@@ -252,14 +264,14 @@ public final class NamespaceSupport {
     // Helpers
     // ---------------------------------------------------------------------
 
-    private static <T> EList<T> ofType(List<?> members, java.lang.Class<T> type) {
+    private static <T> List<T> ofType(List<?> members, java.lang.Class<T> type) {
         List<T> result = new ArrayList<>();
         for (Object member : members) {
             if (type.isInstance(member)) {
                 result.add(type.cast(member));
             }
         }
-        return unmodifiable(result);
+        return result;
     }
 
     private static <T> EList<T> unmodifiable(List<? extends T> list) {

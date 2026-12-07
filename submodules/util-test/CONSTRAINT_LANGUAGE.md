@@ -208,7 +208,7 @@ A step maps every value of the current set and flattens the results into one set
 | Step | Meaning |
 |---|---|
 | `.name`: structural feature | `eGet`. Many-valued: all elements, possibly none. Single-valued: the value. |
-| `.name`: operation | A parameterless `EOperation` (e.g. `keywords`, which is `getKeywords()`), via `eInvoke`. |
+| `.name`: operation | A parameterless `EOperation` (e.g. `signature`, which is `getSignature()`), via `eInvoke`. |
 | `.@root` | `EcoreUtil.getRootContainer`: the top object of the resource, a CRML model or library. |
 | `.@container` | `eContainer()`. |
 | `.@file` | The last segment of the object's resource URI, as a string. |

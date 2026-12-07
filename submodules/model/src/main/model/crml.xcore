@@ -45,6 +45,29 @@ type Unit wraps org.openmodelica.crml.model.base.typing.Unit
  * {@code org.openmodelica.crml.model.base.Namespace}.
  */
 interface Namespace wraps org.openmodelica.crml.model.base.Namespace {
+    /*
+     * Members declared directly in the namespace, in declaration order: the
+     * {@link Class#getVariables() variables} of a {@link Class}; the
+     * {@link Library#getClasses() classes}, {@link Library#getTypes() types}
+     * and {@link Library#getOperators() operators} of a {@link Library},
+     * followed for a {@link Model} by its {@link Model#getVariables() variables},
+     * {@link Model#getObjects() objects} and {@link Model#getSets() sets}; the
+     * {@link CustomOperator#getVariables() parameters} of a
+     * {@link CustomOperator}. Derived from those features.
+     */
+    refers derived NamedEntity[] ownedMembers get {
+        NamespaceSupport.ownedMembers(this)
+    }
+    /*
+     * Namespaces this one inherits members from, in declaration order: the
+     * {@link Class#getSuperClasses() superclasses} of a {@link Class} that
+     * are set, the {@link Library#getSuperlibs() dependencies} of a
+     * {@link Library} that are bound, none for a {@link CustomOperator}.
+     * Derived from those features.
+     */
+    refers derived Namespace[] baseNamespaces get {
+        NamespaceSupport.baseNamespaces(this)
+    }
 }
 
 /*
@@ -71,9 +94,6 @@ abstract class NamedEntity {
  * provided from outside the model (external).
  */
 abstract class Element extends NamedEntity{
-    // TODO: must have a domain
-    // TODO: must have a name
-    // TODO: name must be unique in the class
     /*
      * Value of the element, from its {@code is} clause.
      * Null when the element is declared without a value.
@@ -180,9 +200,6 @@ abstract class Operator extends NamedEntity{
      * Return type of the {@link Operator}.
      */
     contains TypeReference domain
-    //override getName() {
-    //    return "Placeholder operator name";
-    //}
 }
 
 /*
@@ -270,6 +287,7 @@ class UnaryOperator extends Operator, Value, Liftable {
      */
     contains Value value
 }
+
 /*
  * Built-in binary operations.
  */
@@ -401,22 +419,25 @@ abstract class CustomOperator extends Operator, Namespace {
     contains Value definition
 
     /*
-     * Keywords of the {@link CustomOperator} header.
+     * Keywords of the {@link CustomOperator} header, in order.
+     * Derived from {@code header}.
      */
-    op Keyword[] getKeywords() {
-        header.filter(Keyword).toEList
+    refers derived Keyword[] keywords get {
+        OperatorSupport.keywords(this)
     }
     /*
-     * Variables declared in the {@link CustomOperator} header.
+     * Parameters of the {@link CustomOperator}: the variables of its header,
+     * in order. Derived from {@code header}.
      */
-    op Variable[] getVariables() {
-        header.filter(Variable).toEList
+    refers derived Variable[] variables get {
+        OperatorSupport.variables(this)
     }
     /*
-     * Number of arguments of the {@link CustomOperator}.
+     * Number of arguments of the {@link CustomOperator}: the number of its
+     * {@link #getVariables() variables}. Derived from {@code header}.
      */
-    op int getArity() {
-        header.filter(Variable).size
+    derived int arity get {
+        OperatorSupport.arity(this)
     }
     /*
      * True if the first {@link #getHeader() header} element is a {@link Variable}.
@@ -437,18 +458,6 @@ abstract class CustomOperator extends Operator, Namespace {
      */
     op String getSignature() {
         OperatorSupport.signature(this)
-    }
-    /*
-     * Members declared by the operator: its {@link #getVariables() parameters}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * None: an operator inherits no members.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
     }
 }
 
@@ -642,21 +651,10 @@ class Class extends Domain, NamedEntity, Namespace {
     // TODO class specialization
 
     /*
-     * Members declared by the class: its {@link #getVariables() variables}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * The {@link #getSuperClasses() superclasses} that are set.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
-    }
-    /*
      * Variables of the class, then the inherited ones it does not redeclare.
+     * Derived from {@code variables} and {@code superClasses}, transitively.
      */
-    op Variable[] getAllVariables() {
+    refers derived Variable[] allVariables get {
         NamespaceSupport.allVariables(this)
     }
     /*
@@ -776,38 +774,27 @@ class Library extends NamedEntity, Namespace {
     // TODO: A library can contain categories
 
     /*
-     * Members declared by the library: its {@link #getClasses() classes},
-     * {@link #getTypes() types}, then its {@link #getOperators() operators}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * The libraries and models of the {@link #getSuperlibs() dependencies}
-     * that are bound.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
-    }
-    /*
      * Classes of the library, then those of its dependencies that it does
-     * not redeclare.
+     * not redeclare. Derived from {@code classes} and {@code superlibs},
+     * transitively.
      */
-    op Class[] getAllClasses() {
+    refers derived Class[] allClasses get {
         NamespaceSupport.allClasses(this)
     }
     /*
      * Types of the library, then those of its dependencies that it does not
-     * redeclare.
+     * redeclare. Derived from {@code types} and {@code superlibs},
+     * transitively.
      */
-    op Type[] getAllTypes() {
+    refers derived Type[] allTypes get {
         NamespaceSupport.allTypes(this)
     }
     /*
      * Operators of the library, then those of its dependencies that it does
-     * not redeclare.
+     * not redeclare. Derived from {@code operators} and {@code superlibs},
+     * transitively.
      */
-    op Operator[] getAllOperators() {
+    refers derived Operator[] allOperators get {
         NamespaceSupport.allOperators(this)
     }
 }
@@ -836,18 +823,11 @@ class Model extends Library {
     contains Period frame
 
     /*
-     * Members declared by the model: those of a {@link Library}, then its
-     * {@link #getVariables() variables}, {@link #getObjects() objects} and
-     * {@link #getSets() sets}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
      * Variables of the model, then those of the models it depends on that it
-     * does not redeclare.
+     * does not redeclare. Derived from {@code variables} and
+     * {@code superlibs}, transitively.
      */
-    op Variable[] getAllVariables() {
+    refers derived Variable[] allVariables get {
         NamespaceSupport.allVariables(this)
     }
 }

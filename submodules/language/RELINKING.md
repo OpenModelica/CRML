@@ -155,7 +155,7 @@ flowchart LR
 - A root built in code has no source map: its `superlibs` is set by the caller
   and left alone by BIND.
 - Name resolution inherits from `superlibs`
-  (`NamespaceSupport.baseNamespaces(Library)`).
+  (`NamespaceSupport.baseNamespaces(Namespace)`).
 
 ## 5. Reloading a file
 
