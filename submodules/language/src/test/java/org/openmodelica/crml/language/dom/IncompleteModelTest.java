@@ -7,18 +7,18 @@ import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.util.LanguageModelsRoot;
 
 /**
  * Models with syntax errors, as an editor sees them while they are being
- * written: the cases of {@code testModels/incomplete} in
- * {@code :test-resources}. Each case states in its {@code expected.constraints}
+ * written: the cases of {@code languageModels/incomplete} (see
+ * {@link LanguageModelsRoot}). Each case states in its {@code expected.constraints}
  * what of the partial DOM must be there, checked as described in
  * {@link CaseFolderTest}.
  */
 public class IncompleteModelTest extends CaseFolderTest {
 
-    static final Path CASES = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("incomplete");
+    static final Path CASES = LanguageModelsRoot.RESOURCES.resolve("incomplete");
 
     static List<Arguments> cases() throws IOException {
         return casesIn(CASES);

@@ -36,14 +36,14 @@ import org.openmodelica.crml.model.metamodel.MemberSegment;
 import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.model.metamodel.VariableReference;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.util.LanguageModelsRoot;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 
 /**
  * Paths to members of objects ({@code sys.main.cav}, see
  * {@code submodules/language/PATH_ACCESS_SPEC.md}), on the models of
- * {@code testModels/path-access} in {@code :test-resources}:
+ * {@code languageModels/path-access} (see {@link LanguageModelsRoot}):
  * <ul>
  * <li>every model: parsed, built, linked and validated as by the workspace,
  *     and reported (model, syntax, DOM, paths, diagnostics). A correct model
@@ -55,7 +55,7 @@ import org.openmodelica.crml.testutil.ReportedTest;
  */
 public class PathAccessTest extends ReportedTest {
 
-    private static final Path FOLDER = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("path-access");
+    private static final Path FOLDER = LanguageModelsRoot.RESOURCES.resolve("path-access");
 
     /** The errors of each model with a semantic error, as {@code line:column message}. */
     private static final Map<String, List<String>> EXPECTED = new HashMap<>();

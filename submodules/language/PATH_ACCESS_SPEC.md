@@ -809,7 +809,7 @@ not change:
 
 Tests: `PathAccessTest` (`:language`, package `dom`), a reported test (it
 extends `ReportedTest`, so its results are in the HTML test report) on the
-models of `testModels/path-access` in `:test-resources`. Each model is resolved by a
+models of `languageModels/path-access` in the test resources of `:language`. Each model is resolved by a
 workspace of its own and reported: the model, its syntax errors, its DOM, its
 paths (`util/PathsWrapper`: each segment, what it is linked to, the inferred
 type and size) and its diagnostics.

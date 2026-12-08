@@ -39,10 +39,10 @@ import org.openmodelica.crml.util.NaturalCompare;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
- * Parsing and DOM building of the cases of a folder of
- * {@code :test-resources}, e.g. models spread over several files
- * ({@link LibraryLoadingTest}) or incomplete models
- * ({@link IncompleteModelTest}).
+ * Parsing and DOM building of the cases in one or more folders of
+ * {@code :test-resources} or of this project's {@code languageModels}, e.g.
+ * models spread over several files ({@link LibraryLoadingTest}) or incomplete
+ * models ({@link IncompleteModelTest}).
  *
  * <p>Each case is a folder; its files are the complete input of the test - the
  * model(s) and every library they depend on. Per case, this test checks:
@@ -75,14 +75,21 @@ public abstract class CaseFolderTest extends ReportedTest {
 
     private static final ConstraintEngine ENGINE = new ConstraintEngine(CRMLPackage.eINSTANCE);
 
-    /** One argument set per case folder of {@code cases}: {@code (case name, folder)}. */
-    static List<Arguments> casesIn(Path cases) throws IOException {
-        try (Stream<Path> list = Files.list(cases)) {
-            return list.filter(Files::isDirectory)
-                .sorted(new NaturalCompare.PathCompare())
-                .map(dir -> Arguments.of(dir.getFileName().toString(), dir))
-                .collect(Collectors.toList());
+    /**
+     * One argument set per case folder of {@code roots}: {@code (case name, folder)},
+     * in natural order of the case names, whichever root a case is in.
+     */
+    static List<Arguments> casesIn(Path... roots) throws IOException {
+        List<Path> dirs = new ArrayList<>();
+        for (Path root : roots) {
+            try (Stream<Path> list = Files.list(root)) {
+                list.filter(Files::isDirectory).forEach(dirs::add);
+            }
         }
+        return dirs.stream()
+            .sorted((a, b) -> NaturalCompare.compareStrings(a.getFileName().toString(), b.getFileName().toString()))
+            .map(dir -> Arguments.of(dir.getFileName().toString(), dir))
+            .collect(Collectors.toList());
     }
 
     /** The input files of a case, in natural order. Disabled files are left out. */

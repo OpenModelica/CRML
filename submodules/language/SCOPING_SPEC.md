@@ -531,12 +531,14 @@ variable `e` of type `from`, which would conflict with the real `e`.
 - `:language`, `NameConflictsTest`: the table of section 7.
 - `:language`, `CrmlWorkspaceTest`: the BIND trace, libraries linked before
   their dependents, and each dependency diagnostic of 6.4.
-- `test-resources/.../testModels/library-loading`: 30 cases, one folder each,
-  described in that folder's `README.md`. Every case has an
-  `expected.constraints` checked on the linked DOM (`LibraryLoadingTest` in
-  `:language`), and every case with a valid model has a
-  `translation.constraints` checked on the generated Modelica
-  (`LibraryLoading` in `:compiler`).
+- The library-loading cases: 30, one folder each, described in the folders'
+  `README.md`. The 24 with a valid model are in
+  `test-resources/.../testModels/library-loading`, the 6 with only error files
+  in `language/src/test/resources/languageModels/library-loading`. Every case
+  has an `expected.constraints` checked on the linked DOM
+  (`LibraryLoadingTest` in `:language`, over both folders), and every case
+  with a valid model has a `translation.constraints` checked on the generated
+  Modelica (`LibraryLoading` in `:compiler`).
 
 ## 9. Deviations from the CRML specification v1.2
 

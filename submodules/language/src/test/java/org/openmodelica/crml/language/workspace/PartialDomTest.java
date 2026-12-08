@@ -17,14 +17,14 @@ import java.util.stream.Stream;
 
 import org.eclipse.emf.ecore.resource.Resource;
 import org.junit.jupiter.api.Test;
+import org.openmodelica.crml.language.util.LanguageModelsRoot;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.model.metamodel.Model;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Files with syntax or build errors get a partial DOM: what could be built.
- * The cases of {@code testModels/incomplete} state what must be in it
+ * The cases of {@code languageModels/incomplete} state what must be in it
  * ({@code IncompleteModelTest}); this checks how the problems are reported.
  */
 public class PartialDomTest {
@@ -78,7 +78,7 @@ public class PartialDomTest {
     void anIncompleteFileFailsNoStage() throws IOException {
         // No exception while building, linking or resolving the incomplete
         // models: what an editor shows as a compiler failure.
-        Path cases = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("incomplete");
+        Path cases = LanguageModelsRoot.RESOURCES.resolve("incomplete");
         List<Path> files;
         try (Stream<Path> walk = Files.walk(cases)) {
             files = walk.filter(p -> p.toString().endsWith(".crml")).sorted().collect(Collectors.toList());
