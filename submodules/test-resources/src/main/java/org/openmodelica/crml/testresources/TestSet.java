@@ -41,8 +41,10 @@ public final class TestSet {
     public static final TestSet FORML_TEST = of("libraries/FORML_test", LIBRARIES);
     /** The models of the Units library: user-defined types and units on values. */
     public static final TestSet UNITS_TEST = of("libraries/Units_test");
-    /** The examples of the specification document. */
+    /** The examples of the specification document; {@link SpecDocExamples} sorts them by type. */
     public static final TestSet SPEC_DOC_EXAMPLES = of("spec-doc-examples");
+    /** Examples to be added to the specification document. */
+    public static final TestSet SPEC_DOC_TO_BE_ADDED = of("spec-doc-examples/to_be_added_to_spec");
     /** The use cases: the largest models. */
     public static final TestSet USE_CASES = of("use-cases");
     /** Lifting: an operator applied to {@code x.element}, for every element of {@code x}. */
@@ -54,6 +56,13 @@ public final class TestSet {
      * its own library path (see {@link #cases()}).
      */
     public static final TestSet LIBRARY_LOADING = of("library-loading");
+    /**
+     * The models of the CRML tutorial ({@code resources/crml_tutorial} of the
+     * repository). The larger examples are its {@link #cases()}; they are not
+     * under {@code testModels/}, so they have no verification fixtures.
+     */
+    public static final TestSet TUTORIAL = new TestSet("tutorial", TestResourcesRoot.RESOURCES.resolve("tutorial"),
+        Collections.<Path>emptyList());
 
     private final String name;
     private final Path directory;
@@ -137,10 +146,7 @@ public final class TestSet {
 
     /** The files of the enabled models: what a test that does not report disabled models runs. */
     public List<Path> paths() {
-        return models().stream()
-            .filter(model -> !model.disabled())
-            .map(TestModel::path)
-            .collect(Collectors.toList());
+        return TestModel.paths(models());
     }
 
     /**

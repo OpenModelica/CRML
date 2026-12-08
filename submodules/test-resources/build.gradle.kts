@@ -6,23 +6,20 @@ dependencies {
     implementation(project(":util"))
 }
 
-sourceSets {
-    main {
-        resources {
-            // Appends an external directory to the build reources
-            srcDir("${rootProject.projectDir}/resources/crml_tutorial")
-        }
-    }
-}
-
 /**
  * The EDF CRML library, which the verification harnesses (verificationModels/)
  * are built on. Its only copy is in libraries/modelica; it is packaged as the
  * package directory modelica_libraries/CRML/ (load CRML/package.mo).
+ *
+ * The CRML tutorial, packaged as tutorial/ (TestSet.TUTORIAL), without its slides.
  */
 tasks.processResources {
     from(rootProject.file("libraries/modelica/CRML")) {
         into("modelica_libraries/CRML")
+    }
+    from(rootProject.file("resources/crml_tutorial")) {
+        into("tutorial")
+        exclude("*.pdf")
     }
 }
 

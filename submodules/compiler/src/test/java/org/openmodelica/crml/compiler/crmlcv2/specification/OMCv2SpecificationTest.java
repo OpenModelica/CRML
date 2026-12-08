@@ -22,7 +22,7 @@ import org.openmodelica.crml.compiler.util.ResourceDiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ThrowableWrapper;
 import org.openmodelica.crml.compiler.util.TraceWrapper;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.testresources.SpecDocExamples;
 import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ReportedTest;
 
@@ -31,8 +31,8 @@ import org.openmodelica.crml.testutil.ReportedTest;
  * builds its object model and feeds it to {@link org.openmodelica.crml.compiler.crmlcv2.OMCv2}, reporting the object
  * model, the generated Modelica, the CRML-to-Modelica trace and the diagnostics.
  * Subclasses only provide the models they cover via a static
- * {@code fileNameSource()}: a subset of {@link #SPEC_DOC_EXAMPLES}, or the
- * models of a {@link TestSet}.
+ * {@code fileNameSource()}: the examples of one type of the specification
+ * document ({@link SpecDocExamples}), or the models of a {@link TestSet}.
  *
  * <p>The translation no longer throws when it meets a construct it cannot map,
  * so "did not throw" would be a vacuous assertion. What is asserted instead is
@@ -42,13 +42,6 @@ import org.openmodelica.crml.testutil.ReportedTest;
  * {@link Diagnostic.Category category}. An incomplete translation fails.
  */
 public abstract class OMCv2SpecificationTest extends ReportedTest {
-    protected static final Path SPEC_DOC_EXAMPLES = TestSet.SPEC_DOC_EXAMPLES.directory();
-
-    protected static List<Path> docExamples(String prefix) {
-        return TestResourcesRoot.listFiles(SPEC_DOC_EXAMPLES,
-            f -> f.getFileName().toString().startsWith(prefix));
-    }
-
     /**
      * The folders whose libraries the models may use, loaded before each is
      * translated: none, unless a subclass's models use libraries.

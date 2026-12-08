@@ -23,9 +23,7 @@ public final class TestSetArguments {
     public static List<Arguments> of(TestSet... sets) {
         List<Arguments> arguments = new ArrayList<>();
         for (TestSet set : sets) {
-            for (TestModel model : set.models()) {
-                arguments.add(of(model));
-            }
+            arguments.addAll(of(set.models()));
         }
         return arguments;
     }
@@ -33,6 +31,27 @@ public final class TestSetArguments {
     /** The models of the sets expected to parse: a model with a syntax error never reaches the DOM. */
     public static List<Arguments> parsable(TestSet... sets) {
         return ModelArguments.parsable(of(sets));
+    }
+
+    /**
+     * Every model of the lists, in order, such as the models of a set
+     * followed by some {@link org.openmodelica.crml.testresources.SpecDocExamples}.
+     */
+    @SafeVarargs
+    public static List<Arguments> of(List<TestModel>... models) {
+        List<Arguments> arguments = new ArrayList<>();
+        for (List<TestModel> list : models) {
+            for (TestModel model : list) {
+                arguments.add(of(model));
+            }
+        }
+        return arguments;
+    }
+
+    /** The models of the lists expected to parse. */
+    @SafeVarargs
+    public static List<Arguments> parsable(List<TestModel>... models) {
+        return ModelArguments.parsable(of(models));
     }
 
     /** One model. */
