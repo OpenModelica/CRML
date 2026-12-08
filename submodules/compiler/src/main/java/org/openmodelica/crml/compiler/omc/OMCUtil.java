@@ -9,17 +9,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Comparator;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 import org.openmodelica.crml.compiler.Utilities;
 import org.openmodelica.crml.util.PathUtil;
 import org.openmodelica.crml.util.PathUtil.Option;
+import org.openmodelica.crml.util.ResourceFiles;
 import org.openmodelica.crml.util.SafeResource;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -92,30 +90,7 @@ public class OMCUtil {
    * there, and returns the copied package.mo, the file to pass to omc's loadFile.
    */
   public static Path exportCRMLLibrary(Path directory) throws IOException {
-    Path source = getCRMLLibrary().getParent();
-    Path target = directory.resolve("CRML");
-    if (Files.exists(target)) {
-      try (Stream<Path> walk = Files.walk(target)) {
-        for (Path path : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
-          Files.delete(path);
-        }
-      }
-    }
-    try (Stream<Path> walk = Files.walk(source)) {
-      for (Path path : (Iterable<Path>) walk::iterator) {
-        // The source may be in a jar: resolve by name, not by Path, across file systems.
-        Path copy = target;
-        for (Path name : source.relativize(path)) {
-          copy = copy.resolve(name.toString());
-        }
-        if (Files.isDirectory(path)) {
-          Files.createDirectories(copy);
-        } else {
-          Files.copy(path, copy);
-        }
-      }
-    }
-    return target.resolve("package.mo");
+    return ResourceFiles.copy(getCRMLLibrary().getParent(), directory.resolve("CRML")).resolve("package.mo");
   }
 
   public static String generateSimulationScript(String stripped_file_name, Path verifModelFolder, Path out_dir) throws IOException {
