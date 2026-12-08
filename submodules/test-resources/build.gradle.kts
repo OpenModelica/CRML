@@ -4,6 +4,26 @@ plugins {
 
 dependencies {
     implementation(project(":util"))
+
+    // The report on the test sets (TestResourcesReport), a reported test.
+    // util-test depends on :util only, so this adds no cycle.
+    testImplementation(project(":util-test"))
+    testImplementation("com.j2html:j2html:1.6.0")
+    testImplementation(platform("org.junit:junit-bom:5.10.1"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+/**
+ * The report on the test sets and on how their files are set up, in
+ * build/test_report.html. A finding fails its test but not the build.
+ */
+tasks.test {
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+    ignoreFailures = true
 }
 
 /**
