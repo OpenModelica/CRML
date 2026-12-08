@@ -1,0 +1,10 @@
+// -------------------------------------------------------------------------
+// A path whose value is an object: not translated yet (Path.ObjectValue)
+// -------------------------------------------------------------------------
+
+model ObjectValue is {
+    class Pump is { Boolean cav is external; };
+    class CoolingSystem is { Pump main; };
+    CoolingSystem sys is new CoolingSystem;
+    Pump b is sys.main;
+};

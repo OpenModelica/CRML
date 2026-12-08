@@ -825,3 +825,14 @@ type and size) and its diagnostics.
 
 The diagnostics of a model with a semantic error are asserted exactly, with
 their positions, in `PathAccessTest.EXPECTED`.
+
+The translation is tested by `PathAccess` (`:compiler`, package
+`crmlcv2.specification`), a reported test like the other specification tests
+of the compiler, on the models of `testModels/path-compilation`. Each model is
+valid CRML and is reported with its object model, Modelica, trace and
+diagnostics. As in the other specification tests, a model fails if its
+translation is incomplete: an ERROR diagnostic, including one for a construct
+that is not translated yet, fails it. `members.crml` and `value-sets.crml`
+translate (sections 11.1 and 11.2), and their Modelica must contain the lines
+of `PathAccess.EXPECTED_LINES`. `set-of-objects.crml`, `object-value.crml` and
+`object-parameter.crml` fail until what section 11.3 rejects is translated.
