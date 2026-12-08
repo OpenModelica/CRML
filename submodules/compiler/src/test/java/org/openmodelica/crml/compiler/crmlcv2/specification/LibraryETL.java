@@ -14,4 +14,10 @@ public class LibraryETL extends OMCv2SpecificationTest {
     static List<Path> fileNameSource() {
         return TestSet.ETL_TEST.paths();
     }
+
+    /** The models may use the test libraries ({@code is ETL union ...}). */
+    @Override
+    protected List<Path> libraryPath() {
+        return TestSet.ETL_TEST.libraryPath();
+    }
 }

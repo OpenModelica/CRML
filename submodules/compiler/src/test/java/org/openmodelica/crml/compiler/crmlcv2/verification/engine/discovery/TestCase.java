@@ -1,60 +1,56 @@
 package org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
+import org.openmodelica.crml.testresources.VerificationCase;
+
 /**
- * One CRML model and where its fixtures are expected. Made by
- * {@link CaseDiscovery}; the predicates say how far it can be verified.
- *
- * <p>A model named {@code *_no_ext} binds all its variables itself, so it needs
- * no harness. Every other model has externals, and cannot be simulated without
- * the harness that binds them.
+ * One CRML model, its fixtures, and how far they let it be verified. Made by
+ * {@link CaseDiscovery}. Where the fixtures are, and which exist, is the
+ * {@link VerificationCase} of {@code :test-resources}; the {@link Level}s are
+ * this engine's.
  */
 public final class TestCase {
 
-    static final String NO_EXTERNALS = "_no_ext";
+    private final VerificationCase fixtures;
 
-    private final String suite;
-    private final String name;
-    private final Path source;
-    private final Path harness;
-    private final Path reference;
-    private final List<Path> libraryPath;
-
-    TestCase(String suite, String name, Path source, Path harness, Path reference, List<Path> libraryPath) {
-        this.suite = suite;
-        this.name = name;
-        this.source = source;
-        this.harness = harness;
-        this.reference = reference;
-        this.libraryPath = Collections.unmodifiableList(new ArrayList<>(libraryPath));
+    TestCase(VerificationCase fixtures) {
+        this.fixtures = fixtures;
     }
 
+    /** Where the fixtures are and which exist. */
+    public VerificationCase fixtures() {
+        return fixtures;
+    }
+
+    /** The path of the model's set under {@code testModels/}, e.g. {@code libraries/ETL_test}. */
     public String suite() {
-        return suite;
+        return fixtures.suite();
     }
 
     /** The model name, which is also the name of the generated class. */
     public String name() {
-        return name;
+        return fixtures.name();
     }
 
     public Path source() {
-        return source;
+        return fixtures.source();
     }
 
     /** Where the harness is expected, or null for a {@code *_no_ext} model. */
     public Path harness() {
-        return harness;
+        return fixtures.harness();
     }
 
     /** Where the reference is expected. */
     public Path reference() {
-        return reference;
+        return fixtures.reference();
+    }
+
+    /** Where the alias file of the reference is expected. */
+    public Path aliasFile() {
+        return fixtures.aliasFile();
     }
 
     /**
@@ -62,20 +58,25 @@ public final class TestCase {
      * loaded before it is translated; empty if the suite gives none.
      */
     public List<Path> libraryPath() {
-        return libraryPath;
+        return fixtures.libraryPath();
     }
 
     /** True for a model with externals; false for a {@code *_no_ext} model. */
     public boolean needsHarness() {
-        return harness != null;
+        return fixtures.needsHarness();
     }
 
     public boolean hasHarness() {
-        return harness != null && Files.isDirectory(harness);
+        return fixtures.hasHarness();
     }
 
     public boolean hasReference() {
-        return Files.isRegularFile(reference);
+        return fixtures.hasReference();
+    }
+
+    /** The class to check and simulate, unqualified: the harness's if there is one, else the model. */
+    public String simulatedClass() {
+        return fixtures.simulatedClass();
     }
 
     /** The highest level the fixtures allow. */
@@ -102,28 +103,25 @@ public final class TestCase {
     /** What the fixtures lack to reach {@code level}, or null if nothing. */
     public String missingFor(Level level) {
         if (needsHarness() && !hasHarness() && level.isAtLeast(Level.SIMULATE)) {
-            return "no harness at " + harness + " (a model without one must be named *" + NO_EXTERNALS + ")";
+            return "no harness at " + harness() + " (a model without one must be named *"
+                + VerificationCase.NO_EXTERNALS + ")";
         }
         if (level == Level.VERIFY && !hasReference()) {
-            return "no reference result at " + reference;
+            return "no reference result at " + reference();
         }
         return null;
     }
 
-    /** The class to check and simulate, unqualified: the harness's if there is one, else the model. */
-    public String simulatedClass() {
-        return hasHarness() ? name + "_verif" : name;
-    }
-
     /** The fixtures and whether they exist, for the report. */
     public String describeFixtures() {
+        List<Path> libraryPath = libraryPath();
         return (needsHarness() ? "model with externals; harness " + (hasHarness() ? "present" : "missing")
-            : "*" + NO_EXTERNALS + " model") + "; reference " + (hasReference() ? "present" : "missing")
+            : "*" + VerificationCase.NO_EXTERNALS + " model") + "; reference " + (hasReference() ? "present" : "missing")
             + (libraryPath.isEmpty() ? "; no library path" : "; library path " + libraryPath);
     }
 
     @Override
     public String toString() {
-        return suite + "/" + name + ".crml";
+        return fixtures.toString();
     }
 }

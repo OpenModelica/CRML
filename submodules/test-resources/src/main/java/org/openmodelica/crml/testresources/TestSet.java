@@ -91,6 +91,23 @@ public final class TestSet {
         return directory;
     }
 
+    /**
+     * The path of the folder under {@code testModels/}, with {@code /} between
+     * its names ({@code libraries/ETL_test}), or null if the set is not there.
+     * The fixtures of a model mirror it under {@code verificationModels/} and
+     * {@code refResults/} (see {@link VerificationCase}).
+     */
+    String testModelsPath() {
+        if (!directory.startsWith(TEST_MODELS) || directory.equals(TEST_MODELS)) {
+            return null;
+        }
+        StringBuilder path = new StringBuilder();
+        for (Path element : TEST_MODELS.relativize(directory)) {
+            path.append(path.length() == 0 ? "" : "/").append(element.toString());
+        }
+        return path.toString();
+    }
+
     /** The folders whose libraries the models may use ({@code model M is ETL union ...}); empty if none. */
     public List<Path> libraryPath() {
         return libraryPath;

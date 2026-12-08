@@ -10,4 +10,10 @@ public class LibraryFORML extends OMCv2SpecificationTest {
     static List<Path> fileNameSource() {
         return TestSet.FORML_TEST.paths();
     }
+
+    /** The models may use the test libraries ({@code is ETL union ...}). */
+    @Override
+    protected List<Path> libraryPath() {
+        return TestSet.FORML_TEST.libraryPath();
+    }
 }

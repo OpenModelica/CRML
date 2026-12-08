@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Assumptions;
@@ -20,6 +21,7 @@ import org.openmodelica.crml.compiler.util.ObjectModelWrapper;
 import org.openmodelica.crml.compiler.util.ResourceDiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ThrowableWrapper;
 import org.openmodelica.crml.compiler.util.TraceWrapper;
+import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.testresources.TestResourcesRoot;
 import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ReportedTest;
@@ -47,12 +49,22 @@ public abstract class OMCv2SpecificationTest extends ReportedTest {
             f -> f.getFileName().toString().startsWith(prefix));
     }
 
+    /**
+     * The folders whose libraries the models may use, loaded before each is
+     * translated: none, unless a subclass's models use libraries.
+     */
+    protected List<Path> libraryPath() {
+        return Collections.emptyList();
+    }
+
     @ParameterizedTest
     @MethodSource("fileNameSource")
     public void translateToModelica(final Path fileName) throws IOException {
         emit(fileName, "CRML model");
 
-        CrmlFrontEnd run = CrmlFrontEnd.run(fileName);
+        CrmlWorkspace workspace = new CrmlWorkspace(libraryPath());
+        workspace.loadLibraryPath();
+        CrmlFrontEnd run = CrmlFrontEnd.run(workspace, fileName);
         if (run.hasSyntaxErrors()) {
             emit(CodeWrapper.of(String.join(System.lineSeparator(), run.syntaxErrors())), "Syntax errors");
         }
