@@ -6,6 +6,7 @@ import org.openmodelica.crml.compiler.crmlcv2.SetHandle;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.compiler.crmlcv2.util.ModelicaTypes;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.base.typing.TypeInference;
 import org.openmodelica.crml.model.metamodel.BuiltinType;
 import org.openmodelica.crml.model.metamodel.Liftable;
@@ -76,16 +77,24 @@ public final class ScatteredValueTransformer implements Modelica {
             return collectLiteral(ctx, (Set<?>) v);
         }
         if (v instanceof VariableReference) {
-            ValueTransformer.rejectPath((VariableReference) v);
-            Variable variable = ((VariableReference) v).getVariable();
-            if (variable != null && variable.getDefinition() instanceof Set<?>) {
+            VariableReference reference = (VariableReference) v;
+            Variable variable = reference.getVariable();
+            if (reference.getNext() != null && v.getInferredType().isSet()) {
+                // A path to a set of values held by single objects (sys.main.flags):
+                // the array member, declared with its element type by ClassTransformer.
+                transformer.paths().checkValue(reference);
+                Variable last = PathSupport.lastVariable(reference);
+                return SetHandle.array(transformer.paths().reference(ctx, reference),
+                    transformer.types().resolve(ctx, last.getDomain()), elementBuiltin(v));
+            }
+            if (reference.getNext() == null && variable != null && variable.getDefinition() instanceof Set<?>) {
                 // Declared as an array of its element type by VariableTransformer.
                 Set<?> set = (Set<?>) variable.getDefinition();
                 Reference<ClassDefinition> elementType = transformer.sets().elementType(set);
                 if (elementType == null) {
                     elementType = transformer.types().resolve(ctx, variable.getDomain());
                 }
-                return SetHandle.array(ref(variable.getName()), elementType, elementBuiltin(v));
+                return SetHandle.array(transformer.paths().reference(ctx, reference), elementType, elementBuiltin(v));
             }
         }
         if (v.getInferredType().isSingle(BuiltinType.PERIODS)) {

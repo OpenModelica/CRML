@@ -53,33 +53,14 @@ public final class ValueTransformer implements Modelica {
         this.transformer = transformer;
     }
 
-    /**
-     * Throws if the reference is a path ({@code sys.pumps.nocav}): paths are
-     * not translated yet, and translating only the first segment would give
-     * Modelica that means something else (PATH_ACCESS_SPEC.md, section 11).
-     */
-    public static void rejectPath(VariableReference reference) {
-        if (reference.getNext() != null) {
-            throw CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("Path",
-                "access to members of objects ('a.b') is not translated to Modelica yet", reference));
-        }
-    }
-
     public Expression transform(TransformationContext ctx, Value value) {
         if (value == null) {
             throw CRMLCompilerException.unsupported(Diagnostics.error("Value",
                 "a value is missing from the object model", null));
         }
         if (value instanceof VariableReference) {
-            rejectPath((VariableReference) value);
-            org.openmodelica.crml.model.metamodel.Variable variable = ((VariableReference) value).getVariable();
-            if (variable == null) {
-                // Linking left the reference unresolved (and reported it on the
-                // CRML resource); the enclosing declaration becomes a placeholder.
-                throw CRMLCompilerException.unsupported(Diagnostics.error("VariableReference",
-                    "the reference to a variable is unresolved", value));
-            }
-            return ref(variable.getName());
+            // A name, or a path (sys.main.cav).
+            return transformer.paths().value(ctx, (VariableReference) value);
         }
         // TODO(units): a UnitCast (3 [bar], (e) [bar]) converts its value to the declared
         // type through SI units, si = rate * u + offset, u = (si - offset) / rate:

@@ -10,6 +10,7 @@ import java.util.Set;
 
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.util.EcoreUtil;
+import org.openmodelica.crml.compiler.crmlcv2.templates.PathTransformer;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.model.metamodel.CustomOperator;
 import org.openmodelica.crml.model.metamodel.Model;
@@ -78,6 +79,12 @@ public final class TransformationContext implements Modelica {
     private final TransformationContext outer;
     /** Where a lifted-mode context buffers what it declares; null in normal mode. */
     private final Lifter.LoopFrame frame;
+    /**
+     * How references and paths become Modelica references here. Kept by the
+     * lifted mode, which targets the same class; {@link #nested} and
+     * {@link #root} start again from {@link PathTransformer.Mapping#DIRECT}.
+     */
+    private final PathTransformer.Mapping pathMapping;
 
     private TransformationContext(Session session, ClassDefinition target) {
         this.session = session;
@@ -86,6 +93,7 @@ public final class TransformationContext implements Modelica {
         this.usedNames = new HashSet<String>();
         this.outer = null;
         this.frame = null;
+        this.pathMapping = PathTransformer.Mapping.DIRECT;
     }
 
     /** The lifted mode of {@code outer}: same class, same names, buffered output. */
@@ -96,6 +104,32 @@ public final class TransformationContext implements Modelica {
         this.usedNames = outer.usedNames;
         this.outer = outer;
         this.frame = frame;
+        this.pathMapping = outer.pathMapping;
+    }
+
+    /** {@code original} with another path mapping: same class, names, mode and output. */
+    private TransformationContext(TransformationContext original, PathTransformer.Mapping pathMapping) {
+        this.session = original.session;
+        this.target = original.target;
+        this.counters = original.counters;
+        this.usedNames = original.usedNames;
+        this.outer = original.outer;
+        this.frame = original.frame;
+        this.pathMapping = pathMapping;
+    }
+
+    /** How references and paths become Modelica references in this context. */
+    public PathTransformer.Mapping pathMapping() {
+        return pathMapping;
+    }
+
+    /**
+     * This context with references and paths mapped by {@code mapping}, e.g.
+     * in the body of an operator whose parameters are not components of its
+     * class. Everything else is shared with this context.
+     */
+    public TransformationContext withPathMapping(PathTransformer.Mapping mapping) {
+        return new TransformationContext(this, mapping);
     }
 
     /**

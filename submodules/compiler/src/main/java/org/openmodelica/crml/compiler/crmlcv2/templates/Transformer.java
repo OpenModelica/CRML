@@ -31,6 +31,7 @@ public final class Transformer {
     private final OperatorTransformer operators = new OperatorTransformer(this);
     private final SetTransformer sets = new SetTransformer(this);
     private final ValueTransformer values = new ValueTransformer(this);
+    private final PathTransformer paths = new PathTransformer();
     private final BinaryOperatorTransformer binaryOperators = new BinaryOperatorTransformer(this);
     private final UnaryOperatorTransformer unaryOperators = new UnaryOperatorTransformer(this);
     private final ConstructorTransformer constructors = new ConstructorTransformer(this);
@@ -74,6 +75,10 @@ public final class Transformer {
 
     public SetTransformer sets() {
         return sets;
+    }
+
+    public PathTransformer paths() {
+        return paths;
     }
 
     public ValueTransformer values() {

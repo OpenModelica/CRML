@@ -28,5 +28,5 @@ model Plant is {
     CoolingSystem sys is new CoolingSystem (main is p1, mainOk is p1.nocav); // p1: not looked up in the class
     Boolean r2 is and sys.pumps.nocav;
     Boolean r3 is 'hot' sys.main;                // a path that ends in an object, as an operand
-    Boolean r4 is p1;                            // a single name: no segments
+    Boolean r4 is r1;                            // a single name: no segments
 };

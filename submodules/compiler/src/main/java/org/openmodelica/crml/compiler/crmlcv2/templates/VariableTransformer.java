@@ -97,7 +97,7 @@ public final class VariableTransformer implements Modelica {
      * literal. The latter includes "Periods P3 is { P1, P2, Pn }", which the
      * object model does not count as a collection (it builds one Periods).
      */
-    private static boolean isArray(Variable variable) {
+    static boolean isArray(Variable variable) {
         return Boolean.TRUE.equals(variable.getCollection()) || variable.getDefinition() instanceof Set<?>;
     }
 
@@ -105,7 +105,7 @@ public final class VariableTransformer implements Modelica {
      * The number of elements of the array, or null when it is not known before
      * the model runs, for example for an external set.
      */
-    private static Integer arraySize(Variable variable) {
+    static Integer arraySize(Variable variable) {
         Value definition = variable.getDefinition();
         if (definition instanceof Set<?>) {
             return SetTransformer.sizeOf((Set<?>) definition);

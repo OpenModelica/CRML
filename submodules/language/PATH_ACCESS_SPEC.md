@@ -1,15 +1,15 @@
 # Path access to object members (`a.b.c`)
 
-This document is for contributors and maintainers of the `:model` and
-`:language` modules. It specifies how a CRML expression reaches the members of
-objects through dotted paths, `sys.main.cav` or `sys.pumps.nocav`. It covers
-the syntax, the meaning, the metamodel, building, linking, inference and
-diagnostics. How paths are translated to Modelica is a separate task for
-`:compiler` (section 11); this task only makes the compiler reject paths
-instead of translating them wrongly.
+This document is for contributors and maintainers of the `:model`,
+`:language` and `:compiler` modules. It specifies how a CRML expression reaches
+the members of objects through dotted paths, `sys.main.cav` or
+`sys.pumps.nocav`. It covers the syntax, the meaning, the metamodel, building,
+linking, inference and diagnostics, and the translation to Modelica
+(section 11).
 
-Status (2026-12-07): implemented in `:model` and `:language`; the compiler rejects
-paths (section 11), translating them is a separate task.
+Status (2026-12-08): implemented in `:model` and `:language`; in `:compiler`,
+paths to values are translated and paths that involve objects as values are
+rejected as not implemented yet (section 11).
 
 Related documents: [SCOPING_SPEC.md](SCOPING_SPEC.md) (lookup and the linker),
 [RELINKING.md](RELINKING.md) (rebuilding after changes),
@@ -683,34 +683,102 @@ Examples, in class `CoolingSystem` above:
 | `main.temp.x.y` | `'x' cannot be accessed: 'main.temp' is a Real, not an object` at `x` | `y` |
 | `pumps.valves.opn` | `Class 'Valve' has no member 'opn'` at `opn` | |
 
-## 11. Translation to Modelica (`:compiler`, separate task)
+## 11. Translation to Modelica (`:compiler`)
 
-Translating paths is not part of this task. What is: a guard, so that the
-compiler does not translate a path as its first segment without saying so. In
-`ValueTransformer` (the `VariableReference` branch) and in
-`ScatteredValueTransformer.collect`, a reference with `getNext() != null`
-throws `CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("Path",
-...))`, which drops the enclosing declaration with a diagnostic.
+Status (2026-12-08): paths to values are translated; paths that involve
+objects as values are rejected as not implemented yet.
 
-Questions for the compiler task:
+### 11.1 What is translated
 
-- A path to a single value is a Modelica component reference with one part per
-  segment, in the same order (`sys.main.cav`): a CRML class is a Modelica model
-  and an object is a component. The Modelica metamodel's `ComponentReference`
-  holds its `parts` in text order too.
-- A set-valued path goes through `ScatteredValueTransformer.collect` and
-  `SetHandle`. What it becomes depends on where the set of objects comes from:
-  - an external set in a class (`Pump {} pumps;`), declared as an array of
-    components: Modelica's own `pumps.nocav` is the array of the members;
-  - a literal of named objects (`{ s1, s2, s3 }`): it is likely that Modelica
-    does not allow model instances in an array binding (check with OMC), so it
-    has to be expanded when translating (`{ s1.x, s2.x, s3.x }`), which also
-    covers objects of different subclasses in one set;
-  - a set member in the middle: arrays of different sizes per object,
-    flattened into one array;
-  - filtered or lifted sets of objects (masked buffers): not supported for now.
-- Which value applies to `o.m` (constructor binding, class definition,
-  external) is the translator's business (section 5.1).
+A CRML class is a Modelica `model` and an object is a component of it, named
+after the CRML variable. A path is the Modelica component reference with one
+part per segment, in the same order:
+
+| CRML | Modelica |
+|---|---|
+| `Boolean r1 is sys.main.cav;` | `Boolean4 r1 = sys.main.cav;` |
+| `Boolean mainOk is main.nocav;` (in class `CoolingSystem`) | `mainOk = main.nocav;` in model `CoolingSystem` |
+| `Boolean bigOk is main.cav;` (`BigSystem extends CoolingSystem`) | `bigOk = main.cav;` |
+| `Real t is p1.temp + sys.main.temp;` | `Real t = p1.temp + sys.main.temp;` |
+| `Boolean {} r5 is p1.pair;` | `Boolean4 r5[:] = p1.pair;` |
+| `Boolean r3 is and p1.flags;` | a fold over `p1.flags[i]` |
+| `Boolean r8 is and (not p1.flags.element);` | a lifted region over `p1.flags[i]` |
+
+A path to a set of values reached through single objects (`p1.flags`) is the
+array member: `ScatteredValueTransformer.collect` gives it to the aggregators
+and to lifting as `SetHandle.array(p1.flags)`, with the element type of the last
+member.
+
+### 11.2 Sets of values in classes
+
+A set member of a class (`Boolean {} flags`) is an array, as a set variable of
+a model is. This was missing: such members were emitted as scalars. Its size is
+the size of its definition when that is known before the model runs, else `:`.
+Modelica deduces a `:` dimension from a binding only, when the object is
+instantiated: from the modification of the object (`Pump p1(flags = {...})`, a
+constructor or a harness), or from the declaration's own binding. A definition
+in a class is otherwise an equation, so an unsized member with a definition
+gets it as a binding:
+
+| CRML member of class `Pump` | Before | Now |
+|---|---|---|
+| `Boolean {} flags;` | `Boolean4 flags;` | `Boolean4 flags[:];` |
+| `Boolean {} pair is { cav, not cav };` | `Boolean4 pair;` and `pair = {...}` | `Boolean4 pair[2];` and `pair = {...}` |
+| `Boolean {} same is flags;` | `Boolean4 same;` and `same = flags` | `Boolean4 same[:] = flags;` |
+
+A member with no value at all is an error in the model at instantiation
+("Failed to deduce dimension"), as the warning of `ConstructorArguments`
+announces. Sets of objects in classes are left as they were (section 11.3).
+
+### 11.3 What is rejected
+
+Modelica has no object values: a model instance cannot be bound, passed or put
+in an array. These are reported as "not yet implemented" and drop the
+enclosing declaration:
+
+| Construct | Diagnostic |
+|---|---|
+| A path through a set of objects (`sys.pumps.nocav`), or whose value is a set of objects (`p1.valves`) | `Path.SetOfObjects` |
+| A path whose value is an object (`Pump b is sys.main;`, `'hot' sys.main`) | `Path.ObjectValue` |
+| An operator with an object parameter (`Operator [ Boolean ] 'hot' Pump p = p.temp > 80;`), and its calls | `CustomOperator.ObjectParameter` |
+
+Single names that denote objects are not checked: `Boolean r is p1;` is a
+type error, for a type check in validation, not a missing feature.
+
+### 11.4 Prepared for object parameters
+
+All references, single names and paths, go through `PathTransformer`, which
+asks the context's mapping (`PathTransformer.Mapping`, an interface nested in
+it) for the Modelica reference of a first variable and its members. The
+default, `PathTransformer.Mapping.DIRECT`, names components
+after CRML variables. The lifted mode of a context keeps its mapping;
+`nested` and `root` start again from the default.
+
+- `PathTransformer.reference(ctx, path)`: the reference, whatever the value
+  of the path; e.g. to pass an object's members to an operator.
+- `PathTransformer.value(ctx, path)`: checks that the value is a value or a
+  set of values (section 11.3), then gives the reference.
+
+To support object parameters, `OperatorTransformer` installs a mapping on the
+context of the operator's body (`TransformationContext.withPathMapping`) and
+removes the `CustomOperator.ObjectParameter` check. The path translation does
+not change:
+
+- passing members: the mapping turns `p.temp` into an input `p_temp` and
+  records it, so that the operator gets that input, and calls pass
+  `reference(sys.main)` followed by `temp`;
+- inlining: the mapping turns `p` into the reference of the argument
+  (`sys.main`, or `pumps[i]` in a lifted region).
+
+### 11.5 Not part of this task
+
+- Sets of objects: component arrays (sized by a parameter), literals of named
+  objects (expanded member by member), flattening, `card`.
+- Objects bound to objects (`new CoolingSystem (main is p1)` gives
+  `sys(main = p1)`, which Modelica rejects), and constructors overriding a
+  member the class defines (an equation and a modification).
+- Lifting a set definition (`Boolean {} r is not s.element;`) is reported as
+  `Lift.SetWhereValueExpected`, with or without a path.
 
 ## 12. Open questions
 
@@ -736,7 +804,7 @@ Questions for the compiler task:
 | 6. Member lookup | `:language` | `dom/util/ScopeResolutionOptions.java` (`MEMBER_ACCESS`), `dom/util/ScopeResolver.java`, `scope/MemberAccessScopeStrategy.java` (new) |
 | 7. Diagnostics | `:language` | `validation/rules/ReferenceNames.java`, `validation/rules/MemberSegmentOwner.java` (new), `validation/CRMLValidator.java` |
 | 8. Printing | `:language` | none: `pretty/PrettyPrint.java` is generic |
-| 9. Guard against translating paths | `:compiler` | `crmlcv2/templates/ValueTransformer.java`, `crmlcv2/templates/ScatteredValueTransformer.java` |
+| 9. Translation (section 11) | `:compiler` | `crmlcv2/TransformationContext.java`, `crmlcv2/templates/PathTransformer.java` (new), `Transformer.java`, `ValueTransformer.java`, `ScatteredValueTransformer.java`, `ClassTransformer.java`, `VariableTransformer.java`, `OperatorTransformer.java` |
 | 10. Documentation | `:language` | this file; SCOPING_SPEC.md (a section on the strategy, remove "member access" from "Not covered") |
 
 Tests: `PathAccessTest` (`:language`, package `dom`), a reported test (it
