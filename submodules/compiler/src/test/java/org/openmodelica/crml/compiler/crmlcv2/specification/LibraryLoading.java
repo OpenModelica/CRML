@@ -13,8 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
@@ -27,7 +25,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.TranslationResult;
 import org.openmodelica.crml.compiler.util.CodeWrapper;
-import org.openmodelica.crml.compiler.util.CompilerRoot;
 import org.openmodelica.crml.compiler.util.CrmlFrontEnd;
 import org.openmodelica.crml.compiler.util.DiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ObjectModelWrapper;
@@ -41,14 +38,13 @@ import org.openmodelica.crml.language.workspace.RootHeader;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.modelica.metamodel.ModelicaPackage;
 import org.openmodelica.crml.modelica.trace.metamodel.TracePackage;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 import org.openmodelica.crml.testutil.constraints.ConstraintEngine;
 import org.openmodelica.crml.testutil.constraints.ConstraintFile;
 import org.openmodelica.crml.testutil.constraints.ConstraintResult;
 import org.openmodelica.crml.testutil.constraints.ConstraintTable;
-import org.openmodelica.crml.util.NaturalCompare;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
@@ -81,8 +77,6 @@ import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
  * CRML source and DOM, then each model's Modelica, trace and diagnostics.
  */
 public class LibraryLoading extends ReportedTest {
-    static final Path CASES = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("library-loading");
-
     /** The optional constraint file of a case on the translation. */
     static final String TRANSLATION_CONSTRAINTS = "translation.constraints";
 
@@ -92,12 +86,9 @@ public class LibraryLoading extends ReportedTest {
     /** {@code (case name, folder)} for every case with at least one valid model. */
     static List<Arguments> cases() throws IOException {
         List<Arguments> cases = new ArrayList<>();
-        try (Stream<Path> list = Files.list(CASES)) {
-            for (Path caseDir : list.filter(Files::isDirectory)
-                    .sorted(new NaturalCompare.PathCompare()).collect(Collectors.toList())) {
-                if (!validModels(caseDir).isEmpty()) {
-                    cases.add(Arguments.of(caseDir.getFileName().toString(), caseDir));
-                }
+        for (TestSet testCase : TestSet.LIBRARY_LOADING.cases()) {
+            if (!validModels(testCase.directory()).isEmpty()) {
+                cases.add(Arguments.of(testCase.name(), testCase.directory()));
             }
         }
         return cases;
@@ -115,9 +106,7 @@ public class LibraryLoading extends ReportedTest {
     }
 
     private static List<Path> files(Path caseDir) {
-        List<Path> files = CompilerRoot.fileNameSourceHelper(caseDir);
-        files.sort(new NaturalCompare.PathCompare());
-        return files;
+        return TestSet.in(caseDir).paths();
     }
 
     /** A file without an error marker that declares a model, not a library. */

@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.util.LanguageModelsRoot;
+import org.openmodelica.crml.testresources.TestSet;
 
 /**
  * Models with syntax errors, as an editor sees them while they are being
@@ -18,9 +19,9 @@ import org.openmodelica.crml.language.util.LanguageModelsRoot;
  */
 public class IncompleteModelTest extends CaseFolderTest {
 
-    static final Path CASES = LanguageModelsRoot.RESOURCES.resolve("incomplete");
+    static final TestSet CASES = TestSet.in(LanguageModelsRoot.RESOURCES.resolve("incomplete"));
 
-    static List<Arguments> cases() throws IOException {
+    static List<Arguments> cases() {
         return casesIn(CASES);
     }
 

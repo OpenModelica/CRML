@@ -20,13 +20,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.TranslationResult;
 import org.openmodelica.crml.compiler.util.CodeWrapper;
-import org.openmodelica.crml.compiler.util.CompilerRoot;
 import org.openmodelica.crml.compiler.util.CrmlFrontEnd;
 import org.openmodelica.crml.compiler.util.DiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ObjectModelWrapper;
 import org.openmodelica.crml.compiler.util.ResourceDiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ThrowableWrapper;
 import org.openmodelica.crml.compiler.util.TraceWrapper;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ReportedTest;
 
 /**
@@ -45,8 +45,6 @@ import org.openmodelica.crml.testutil.ReportedTest;
  * it in {@link #EXPECTED_LINES}.
  */
 public class PathAccess extends ReportedTest {
-
-    private static final Path FOLDER = CompilerRoot.RESOURCES.resolve("testModels").resolve("path-compilation");
 
     /** Lines the Modelica of a translated model must contain. */
     private static final Map<String, List<String>> EXPECTED_LINES = new HashMap<>();
@@ -72,7 +70,7 @@ public class PathAccess extends ReportedTest {
     }
 
     static List<Path> fileNameSource() {
-        return CompilerRoot.fileNameSourceHelper(FOLDER);
+        return TestSet.PATH_COMPILATION.paths();
     }
 
     @ParameterizedTest

@@ -2,15 +2,14 @@ package org.openmodelica.crml.language.dom.specification;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.util.TestSetArguments;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ModelExpectation;
-import org.openmodelica.crml.testutil.ReportedTest;
 
 /**
  * The DOM version of {@code ctests.UnitsTests}: builds and links the models of
@@ -21,10 +20,8 @@ import org.openmodelica.crml.testutil.ReportedTest;
 public class UnitsDomTest extends DomSpecificationTest {
 
     static List<Arguments> fileNameSource() {
-        Path libraries = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("libraries");
-        List<Arguments> tests = new ArrayList<>();
-        tests.addAll(ReportedTest.fileNameSourceHelperDom(libraries.resolve("Units_test")));
-        tests.add(Arguments.of(libraries.resolve("Units.crml"), ModelExpectation.CORRECT, false));
+        List<Arguments> tests = TestSetArguments.parsable(TestSet.UNITS_TEST);
+        tests.add(TestSetArguments.of(TestSet.LIBRARIES.model("Units.crml")));
         return tests;
     }
 

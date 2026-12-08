@@ -8,7 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.util.LanguageModelsRoot;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.testresources.TestSet;
 
 /**
  * Models spread over several files: the library-loading cases, checked as
@@ -23,11 +23,10 @@ import org.openmodelica.crml.testresources.TestResourcesRoot;
  */
 public class LibraryLoadingTest extends CaseFolderTest {
 
-    static final Path CASES = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("library-loading");
-    static final Path ERROR_CASES = LanguageModelsRoot.RESOURCES.resolve("library-loading");
+    static final TestSet ERROR_CASES = TestSet.in(LanguageModelsRoot.RESOURCES.resolve("library-loading"));
 
-    static List<Arguments> cases() throws IOException {
-        return casesIn(CASES, ERROR_CASES);
+    static List<Arguments> cases() {
+        return casesIn(TestSet.LIBRARY_LOADING, ERROR_CASES);
     }
 
     @ParameterizedTest(name = "[{index}] {0}")

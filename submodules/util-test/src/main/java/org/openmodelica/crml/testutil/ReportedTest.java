@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -40,12 +39,7 @@ public class ReportedTest {
 				.filter(Files::isRegularFile)
 				.filter(p -> p.toString().endsWith(".crml") || p.toString().endsWith(".crml.disabled"))
 				.sorted(new NaturalCompare.PathCompare())
-				.map(p -> {
-					String name = p.getFileName().toString();
-					boolean isDisabled = name.toLowerCase().endsWith(".disabled");
-					return Arguments.of(p, ModelExpectation.fromFileName(name), isDisabled);
-				})
-				.filter(Objects::nonNull)
+				.map(p -> ModelArguments.of(p, p.getFileName().toString().toLowerCase().endsWith(".disabled")))
 				.collect(Collectors.toList());
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -57,8 +51,6 @@ public class ReportedTest {
 	 * error are dropped entirely, as they never reach the DOM.
 	 */
 	public static List<Arguments> fileNameSourceHelperDom(Path source) {
-		return fileNameSourceHelper2(source).stream()
-			.filter(args -> ((ModelExpectation) args.get()[1]).parses())
-			.collect(Collectors.toList());
+		return ModelArguments.parsable(fileNameSourceHelper2(source));
 	}
 }

@@ -26,6 +26,7 @@ import org.openmodelica.crml.language.util.CRMLSyntaxResultsWrapper;
 import org.openmodelica.crml.language.util.DOMWrapper;
 import org.openmodelica.crml.language.util.DiagnosticsWrapper;
 import org.openmodelica.crml.language.util.PathsWrapper;
+import org.openmodelica.crml.language.util.TestSetArguments;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace;
@@ -37,6 +38,7 @@ import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.model.metamodel.VariableReference;
 import org.openmodelica.crml.language.util.LanguageModelsRoot;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 
@@ -72,7 +74,7 @@ public class PathAccessTest extends ReportedTest {
     }
 
     static List<Arguments> fileNameSource() {
-        return ReportedTest.fileNameSourceHelper2(FOLDER);
+        return TestSetArguments.of(TestSet.in(FOLDER));
     }
 
     /** Loads and resolves {@code file} in a workspace of its own: all stages and validation. */
