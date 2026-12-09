@@ -28,7 +28,7 @@ element_def
 class_def : partial='partial'? 'class' id ('is'|'=') ('{' class_var_def+ '}' extension? )';' ;
 
 extension 
-	: 'extends' extensions+=extension_instance (',' extensions+=extension_instance)?
+	: 'extends' extensions+=extension_instance (',' extensions+=extension_instance)*
 	;
 
 extension_instance : type class_params?;

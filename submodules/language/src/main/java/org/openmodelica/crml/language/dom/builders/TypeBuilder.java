@@ -1,6 +1,6 @@
 package org.openmodelica.crml.language.dom.builders;
 
-import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EReference;
 
 import crml.language.grammar.crmlParser.IdContext;
 import crml.language.grammar.crmlParser.Type_aliasContext;
@@ -35,12 +35,12 @@ public class TypeBuilder {
 
     private final BuildContext builder;
     private final CRMLFactory factory;
-    private final EClass typeclass;
+    private final EReference parentReference;
 
     public TypeBuilder(BuildContext builder) {
         this.builder = builder;
         this.factory = builder.factory();
-        this.typeclass = builder.metamodel().getType();
+        this.parentReference = builder.metamodel().getType_Parent();
     }
 
     public Type buildType(Type_defContext context) {
@@ -51,7 +51,7 @@ public class TypeBuilder {
 
         IdContext parent = context.id().size() > 1 ? context.id(1) : null;
         if (parent != null && !Recovery.isMissing(parent) && !QUANTITY.equals(parent.getText())) {
-            builder.link(type, typeclass.getEStructuralFeature("parent"), parent.getText());
+            builder.link(type, parentReference, parent.getText());
         }
 
         for (Type_paramContext param : context.type_param()) {

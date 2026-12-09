@@ -3,7 +3,7 @@ package org.openmodelica.crml.language.dom.builders;
 import org.openmodelica.crml.language.dom.Recovery;
 
 
-import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.EObject;
 
 import crml.language.grammar.crmlParser.Class_defContext;
@@ -18,12 +18,12 @@ import org.openmodelica.crml.model.metamodel.Variable;
 public class ClassBuilder {
     private final BuildContext builder;
     private final CRMLFactory factory;
-    private final EClass crmlclass;
+    private final EReference superClasses;
 
     public ClassBuilder(BuildContext builder) { 
         this.builder = builder; 
         this.factory = builder.factory();
-        this.crmlclass = builder.metamodel().getClass_();
+        this.superClasses = builder.metamodel().getClass_SuperClasses();
     }
 
     public Class buildClass(Class_defContext context){
@@ -39,7 +39,7 @@ public class ClassBuilder {
                 }
                 builder.link(
                     cls,
-                    crmlclass.getEStructuralFeature("superClasses"),
+                    superClasses,
                     extension.type().getText()
                 );
             }

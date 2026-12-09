@@ -2,7 +2,7 @@ package org.openmodelica.crml.language.dom.builders;
 
 import java.util.List;
 
-import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EReference;
 
 import crml.language.grammar.crmlParser.Arg_listContext;
 import crml.language.grammar.crmlParser.ConstructorContext;
@@ -24,12 +24,12 @@ import org.openmodelica.crml.model.metamodel.Value;
 public class ConstructorBuilder {
     private final BuildContext builder;
     private final CRMLFactory factory;
-    private final EClass bc;
+    private final EReference bindingElement;
 
     public ConstructorBuilder(BuildContext builder) {
         this.builder = builder;
         this.factory = builder.factory();
-        this.bc = builder.metamodel().getBinding();
+        this.bindingElement = builder.metamodel().getBinding_Element();
     }
 
     /**
@@ -72,7 +72,7 @@ public class ConstructorBuilder {
             Binding binding = factory.createBinding();
             builder.link(
                 binding, 
-                bc.getEStructuralFeature("element"), 
+                bindingElement, 
                 ids.get(i).getText(),
                 new ScopeResolutionOptions(ResolutionStrategy.CONSTRUCTOR_BINDING)
             );
