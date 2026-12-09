@@ -8,6 +8,7 @@ import org.eclipse.emf.ecore.EObject;
 
 import crml.language.grammar.crmlParser.Class_defContext;
 import crml.language.grammar.crmlParser.Class_var_defContext;
+import crml.language.grammar.crmlParser.Extension_instanceContext;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.language.dom.BuildContext;
 import org.openmodelica.crml.language.dom.util.BuildResult.SingleBuildResult;
@@ -31,14 +32,17 @@ public class ClassBuilder {
 
         cls.setPartial(context.partial!=null);
 
-        //TODO: Do classes only have one superclass?
         if(context.extension()!=null){
-            builder.link(
-                cls, 
-                crmlclass.getEStructuralFeature("superClasses"), 
-                context.extension().type().getText()
-            );
-            //TODO: extension properties are missing
+            for(Extension_instanceContext extension : context.extension().extensions){
+                if(Recovery.isMissing(extension.type())) {
+                    continue;
+                }
+                builder.link(
+                    cls,
+                    crmlclass.getEStructuralFeature("superClasses"),
+                    extension.type().getText()
+                );
+            }
         }
         
         for(Class_var_defContext elemets : context.class_var_def()){

@@ -28,8 +28,10 @@ element_def
 class_def : partial='partial'? 'class' id ('is'|'=') ('{' class_var_def+ '}' extension? )';' ;
 
 extension 
-	: 'extends' type class_params? id?
+	: 'extends' extensions+=extension_instance (',' extensions+=extension_instance)?
 	;
+
+extension_instance : type class_params?;
 
 type_def : partial='partial'? 'type' id 'is' id ('(' type_param (',' type_param)* ')')? type_alias? ';';
 
