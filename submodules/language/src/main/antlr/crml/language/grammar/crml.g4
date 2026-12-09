@@ -49,7 +49,7 @@ category_pair : '(' op ',' op ')'; //TODO
 
 //association : 'Category' empty_set c_set=id 'is' 'associate' c_name=id 'with' c_op_name=user_keyword ';';
  
-var_def : cnst='constant'? var_qualifier? type id  (arg_list | 'is' (exp | is_external = 'external' alias?))? ';' ;
+var_def : cnst='constant'? var_qualifier? type id  (arg_list | ('is'|'=') (exp | is_external = 'external' alias?))? ';' ;
 
 // Both square brackets are optional so that the parses sees the id as an
 // alias if any or both are missing, and can then inform the user about it.
