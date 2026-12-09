@@ -25,7 +25,7 @@ element_def
 	| category # CategoryElement //TODO
 	;
 	
-class_def : partial='partial'? 'class' id 'is' ('{' class_var_def+ '}' extension? )';' ;
+class_def : partial='partial'? 'class' id ('is'|'=') ('{' class_var_def+ '}' extension? )';' ;
 
 extension 
 	: 'extends' type class_params? id?
