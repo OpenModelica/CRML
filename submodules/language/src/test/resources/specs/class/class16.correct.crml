@@ -4,5 +4,5 @@ model PumpSystem is {
         Real c is external;
         Boolean cav is external;
     };
-    Pump pump1 is new Pump ();
+    Pump pump1 is new Pump ;
 };
