@@ -29,3 +29,6 @@ src/main/antlr/grammar/.antlr/
 # ignore IDE
 .vscode
 compiler-all.jar
+
+# ignore Gemini Code Assist config
+.geminiignore
