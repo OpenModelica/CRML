@@ -28,3 +28,5 @@ src/main/antlr/grammar/.antlr/
 
 # ignore IDE
 .vscode
+
+.DS_Store
