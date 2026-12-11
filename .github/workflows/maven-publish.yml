@@ -53,6 +53,9 @@ jobs:
       with:
           distribution: 'temurin'
           java-version: '17'
+          # Gradle's dependencies and wrapper, kept between runs: Maven Central
+          # rate-limits (429) runners that download everything on every run.
+          cache: 'gradle'
 
     - name: choose the version
       env:
