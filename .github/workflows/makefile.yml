@@ -2,9 +2,9 @@ name: Makefile CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, elephant ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, elephant ]
 
 jobs:
   build:
@@ -43,20 +43,11 @@ jobs:
         java -version
         make distribution
 
-    - name: run OMC tests
-      run: |
-        pwd
-        # create a runTests.mos file to run some tests
-        # this is just an example, we should create .mos 
-        # files for each .mo file to run each as a JUnit test
-        # load the library
-        echo 'loadFile("./libraries/modelica/CRMLtoModelica.mo"); getErrorString();' >> runTests.mos
-        # load a translated file
-        echo 'loadFile("./build/testSuiteGenerated/spec-doc-examples/BooleanAccumulation/BooleanAccumulation.mo"); getErrorString();' >> runTests.mos
-        # check the translated file
-        echo 'checkModel(BooleanAccumulation); getErrorString();' >> runTests.mos
-        cat runTests.mos
-        omc runTests.mos
+    # The tests ran in make distribution; this adds the verification, which
+    # simulates the generated Modelica with omc, and zips the reports of all
+    # three. Failing tests do not fail the build: their results are in it.
+    - name: run the verification and bundle the test results
+      run: ./gradlew testResultsBundle
 
     - name: upload the crml-compiler
       uses: actions/upload-artifact@v7
@@ -64,24 +55,18 @@ jobs:
         name: crml-compiler-all.jar
         path: ${{github.workspace}}/submodules/compiler/build/libs/compiler-all.jar
     
-    - name: upload the tests and results
+    - name: upload the test results
       uses: actions/upload-artifact@v7
       with:
-        name: tests-and-results
-        path: |
-          ${{github.workspace}}/submodules/compiler/build/test_report.html
-          ${{github.workspace}}/submodules/compiler/build/test-results
-          ${{github.workspace}}/submodules/compiler/build/testSuiteGenerated
-          ${{github.workspace}}/submodules/language/build/test-results
-          ${{github.workspace}}/submodules/language/build/test_report.html
-          
+        name: crml-test-results
+        path: ${{github.workspace}}/build/distributions/crml-test-results.zip
         if-no-files-found: warn
-  
+
     - name: publish the test report
       uses: mikepenz/action-junit-report@v6
       if: always() # always run even if the previous step fails
       with:
-        report_paths: '**/build/test-results/test/TEST-*.xml'
+        report_paths: '**/build/test-results/*/TEST-*.xml'
 
   web:
 

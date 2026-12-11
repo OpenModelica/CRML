@@ -271,3 +271,43 @@ tasks.register("serveJavadoc") {
         }
     }
 }
+
+// ─────────────────────────────────────────────
+//  Test results bundle
+// ─────────────────────────────────────────────
+// build/distributions/crml-test-results.zip: what the language and compiler
+// tests and the verification leave in build/, as they leave it:
+//   language/, compiler/   test_report.html (with its spark/ assets), the JUnit
+//                          XML (test-results/) and Gradle's report (reports/)
+//   verification/          the same for verificationTest, and in generated/ the
+//                          scripts, logs and Modelica of every case
+// The tests do not fail the build, so neither does the bundle; their results
+// are in the reports. Of the cases' files, the copies of the CRML library and
+// what omc builds and simulates (C, objects, executables, .mat) are left out.
+//   ./gradlew testResultsBundle     (make test-bundle)
+val testResultsBundle by tasks.registering(Zip::class) {
+    group = "verification"
+    description = "Runs the language and compiler tests and the verification, and zips their reports."
+    dependsOn(":language:test", ":compiler:test", ":compiler:verificationTest")
+    archiveFileName.set("crml-test-results.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+
+    val language = project(":language").layout.buildDirectory
+    val compiler = project(":compiler").layout.buildDirectory
+    // test_report.html and verification_report.html share compiler/build/spark.
+    fun CopySpec.report(dir: Provider<Directory>, html: String, task: String) {
+        from(dir) {
+            include(html, "spark/**", "test-results/$task/**", "reports/tests/$task/**")
+        }
+    }
+    into("language") { report(language, "test_report.html", "test") }
+    into("compiler") { report(compiler, "test_report.html", "test") }
+    into("verification") {
+        report(compiler, "verification_report.html", "verificationTest")
+        from(compiler.dir("testSuiteGenerated/verification")) {
+            include("**/*.mo", "**/*.mos", "**/*.log", "**/*.txt")
+            exclude("**/CRML/**")
+            into("generated")
+        }
+    }
+}
