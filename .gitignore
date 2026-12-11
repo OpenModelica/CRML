@@ -32,3 +32,5 @@ compiler-all.jar
 
 # ignore Gemini Code Assist config
 .geminiignore
+
+.DS_Store
