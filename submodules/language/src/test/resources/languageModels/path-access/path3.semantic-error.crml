@@ -1,0 +1,11 @@
+// -------------------------------------------------------------------------
+// Paths: the class has no such member. Reported at it, not at x.
+// -------------------------------------------------------------------------
+
+model Path3 is {
+    class Pump is { Boolean nocav is external; };
+    class CoolingSystem is {
+        Pump main;
+        Boolean ok is main.nocv.x;
+    };
+};

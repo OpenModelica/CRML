@@ -8,7 +8,8 @@ import org.openmodelica.crml.model.metamodel.NamedEntity;
 /**
  * Where a lookup starts and what it sees. Chosen per reference: the default
  * is {@link UpwardScopeStrategy}; a constructor binding uses
- * {@link ConstructorBindingScopeStrategy}; member access will be another one.
+ * {@link ConstructorBindingScopeStrategy}; a member segment of a path,
+ * {@link MemberAccessScopeStrategy}.
  */
 public interface ScopeStrategy {
 

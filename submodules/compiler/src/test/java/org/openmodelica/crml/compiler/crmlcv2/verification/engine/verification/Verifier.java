@@ -51,7 +51,7 @@ public final class Verifier {
             }
         }
 
-        ReferenceResolver reference = ReferenceResolver.of(testCase.reference(), Signals.names(expectedNames));
+        ReferenceResolver reference = ReferenceResolver.of(Signals.names(expectedNames), testCase.aliasFile());
         Set<String> actualNamesSet = Signals.names(actualNames);
         List<Entry> entries = new ArrayList<>();
         Set<String> actualSignals = new LinkedHashSet<>();

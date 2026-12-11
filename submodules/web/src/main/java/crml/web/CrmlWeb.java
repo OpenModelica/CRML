@@ -1,5 +1,7 @@
 package crml.web;
 
+import java.util.List;
+
 import org.eclipse.emf.ecore.EObject;
 import org.teavm.jso.JSExport;
 
@@ -22,13 +24,15 @@ public class CrmlWeb {
     try {
       CrmlWorkspace workspace = new CrmlWorkspace();
       CrmlResource resource = workspace.load(crml);
-      if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
+      if (resource.getParsed().syntax().hasErrors()) {
         return "ERROR unable to parse";
       }
+      // Resolving also validates: unresolved references and the CRML rules are among the errors.
       workspace.resolve();
-      if (!resource.getErrors().isEmpty()) {
+      List<CrmlDiagnostic> errors = resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR);
+      if (!errors.isEmpty()) {
         // One text per call: the location would only be its inline URI.
-        return "ERROR " + CrmlDiagnostic.format(resource.getErrors().get(0), CrmlDiagnostic.LocationStyle.NONE);
+        return "ERROR " + errors.get(0).format(CrmlDiagnostic.LocationStyle.NONE);
       }
       EObject dom = resource.getRoot();
       if (!(dom instanceof Model)) {

@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.validation.rules.NameConflicts;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
+import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 
 /** The {@link NameConflicts} rule. */
@@ -42,14 +42,17 @@ public class NameConflictsTest {
         return found;
     }
 
-    /** The name of the object each finding is reported on. */
+    /** The name of the object each finding is reported on; for a dependency, "dependency" and its name. */
     private static String reportedOn(List<Diagnostic> findings) {
         List<String> names = new ArrayList<>();
         for (Diagnostic d : findings) {
-            Object at = d.getData().get(0);
-            names.add(at instanceof NamedEntity ? ((NamedEntity) at).getName()
-                : at instanceof LibraryDependency ? "dependency " + ((LibraryDependency) at).getName()
-                : String.valueOf(at));
+            List<?> data = d.getData();
+            Object at = data.get(0);
+            if (data.size() > 2 && data.get(1) == CRMLPackage.Literals.LIBRARY__SUPERLIBS) {
+                names.add("dependency " + ((Library) data.get(2)).getName());
+            } else {
+                names.add(at instanceof NamedEntity ? ((NamedEntity) at).getName() : String.valueOf(at));
+            }
         }
         return names.toString();
     }

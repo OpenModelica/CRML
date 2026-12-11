@@ -117,7 +117,7 @@ public final class LiftableTransformer implements Modelica {
                     continue;
                 }
                 Variable formal = (Variable) binding.getElement();
-                BuiltinType expected = formal.declaredType().getBuiltinType();
+                BuiltinType expected = formal.getDeclaredType().getBuiltinType();
                 BuiltinType actual = axes.get(j).elementBuiltin();
                 if (expected != null && actual != null && !assignable(actual, expected)) {
                     throw CRMLCompilerException.unsupported(Diagnostics.error("Lift.ElementType",

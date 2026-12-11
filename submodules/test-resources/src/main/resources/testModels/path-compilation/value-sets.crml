@@ -1,0 +1,22 @@
+// -------------------------------------------------------------------------
+// Sets of values in classes, and paths to them (PATH_ACCESS_SPEC.md, 11.1, 11.2)
+// -------------------------------------------------------------------------
+
+model ValueSets is {
+    class Pump is {
+        Boolean cav is external;
+        Boolean {} flags;                    // no value in the class: sized by the object
+        Boolean {} pair is { cav, not cav }; // a literal: 2 elements
+        Boolean {} same is flags;            // a definition of unknown size: a binding
+    };
+    class CoolingSystem is {
+        Pump main;
+        Boolean allFlags is and main.flags;  // aggregated in a class
+    };
+    CoolingSystem sys is new CoolingSystem;
+    Pump p1 is new Pump (cav is false, flags is { true, false, true });
+    Boolean r3 is and p1.flags;
+    Boolean r4 is and sys.main.pair;
+    Boolean {} r5 is p1.pair;
+    Boolean r8 is and (not p1.flags.element);
+};

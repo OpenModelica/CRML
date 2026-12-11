@@ -38,6 +38,11 @@ public final class VariableTransformer implements Modelica {
         }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
 
+        // TODO(units): an external variable with a unit (is external [bar], see
+        // Variable.getExternalUnit) is given in that unit; convert it to the declared
+        // type like a UnitCast (ValueTransformer). If types map to Real (no Modelica
+        // type), add the unit here: declaration.getModifications().add(mod("unit", string(...)))
+        // after the declaration is built. See submodules/language/TYPES_TRACKER.md, Code generation.
         Expression binding = null;
         if (variable.getDefinition() != null && !ValueTransformer.isDeclarationOnly(variable.getDefinition())) {
             try {
@@ -92,7 +97,7 @@ public final class VariableTransformer implements Modelica {
      * literal. The latter includes "Periods P3 is { P1, P2, Pn }", which the
      * object model does not count as a collection (it builds one Periods).
      */
-    private static boolean isArray(Variable variable) {
+    static boolean isArray(Variable variable) {
         return Boolean.TRUE.equals(variable.getCollection()) || variable.getDefinition() instanceof Set<?>;
     }
 
@@ -100,12 +105,12 @@ public final class VariableTransformer implements Modelica {
      * The number of elements of the array, or null when it is not known before
      * the model runs, for example for an external set.
      */
-    private static Integer arraySize(Variable variable) {
+    static Integer arraySize(Variable variable) {
         Value definition = variable.getDefinition();
         if (definition instanceof Set<?>) {
             return SetTransformer.sizeOf((Set<?>) definition);
         }
-        return definition == null ? null : definition.inferSize();
+        return definition == null ? null : definition.getInferredSize();
     }
 
     /**

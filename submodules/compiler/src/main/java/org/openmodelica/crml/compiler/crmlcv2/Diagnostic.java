@@ -12,9 +12,9 @@ import org.eclipse.emf.ecore.EObject;
  * <p>It is anchored at the CRML object that triggered it, its
  * {@link #crmlSource()}. Where that object is in the CRML text is not stored
  * here: it is looked up when needed through the source map of the object's
- * resource ({@code SourcePosition.of}). An ERROR on an object loaded from a
- * file is also recorded on that file's resource, as a {@code TRANSLATION}
- * error (see {@link OMCv2#translateModel}).
+ * resource ({@code SourcePosition.of}). It is only in the
+ * {@link TranslationResult}: the resource of the object is not changed (see
+ * {@link OMCv2#translateModel}).
  */
 public final class Diagnostic {
 

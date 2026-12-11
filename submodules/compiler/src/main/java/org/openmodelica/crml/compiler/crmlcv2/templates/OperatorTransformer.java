@@ -14,6 +14,7 @@ import org.openmodelica.crml.compiler.crmlcv2.SetHandle;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException.UnsupportedConstruct;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.base.typing.TypeInference;
 import org.openmodelica.crml.model.metamodel.Binding;
 import org.openmodelica.crml.model.metamodel.ComputedValue;
@@ -107,6 +108,16 @@ public final class OperatorTransformer implements Modelica {
         if (operator.getDefinition() == null) {
             throw CRMLCompilerException.unsupported(Diagnostics.error("CustomOperator",
                 "operator '" + describe(operator) + "' has no definition to translate", operator));
+        }
+        // An object is not a value in Modelica: neither a function nor a block can
+        // take one as an input. Once supported, the parameter maps through a
+        // PathTransformer.Mapping of the body's context (PATH_ACCESS_SPEC.md, section 11.4).
+        for (Variable parameter : parameters) {
+            if (PathSupport.classOf(parameter) != null) {
+                throw CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("CustomOperator.ObjectParameter",
+                    "parameter '" + parameter.getName() + "' of operator '" + describe(operator)
+                    + "' is an object: operators on objects are not translated to Modelica yet", operator));
+            }
         }
 
         // Transform the body into a scratch class. If it turns out to be pure,

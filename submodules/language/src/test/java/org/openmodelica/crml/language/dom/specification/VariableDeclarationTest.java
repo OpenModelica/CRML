@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.pretty.PrettyPrint;
 import org.openmodelica.crml.language.util.DomRun;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 
 public class VariableDeclarationTest {
 

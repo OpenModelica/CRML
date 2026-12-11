@@ -1,0 +1,11 @@
+// -------------------------------------------------------------------------
+// Paths: a member of a value that is not an object. Reported at x, not at y.
+// -------------------------------------------------------------------------
+
+model Path4 is {
+    class Pump is { Real temp is external; };
+    class CoolingSystem is {
+        Pump main;
+        Real t is main.temp.x.y;
+    };
+};

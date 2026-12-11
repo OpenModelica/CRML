@@ -1,12 +1,8 @@
 plugins {
     id("java")
-    id("antlr")
 }
 
 dependencies {
-    antlr("org.antlr:antlr4:4.9.2")
-    implementation("org.antlr:antlr4:4.9.2")
-
     implementation(project(":util"))
 
     // The model constraint engine (org.openmodelica.crml.testutil.constraints) works on
@@ -17,34 +13,16 @@ dependencies {
     implementation("org.eclipse.emf:org.eclipse.emf.common:$emfCommonVersion")
 
     implementation("com.j2html:j2html:1.6.0")
-    
-    testImplementation(platform("org.junit:junit-bom:5.10.1"))
-    implementation("org.junit.jupiter:junit-jupiter:5.10.1")
-    testImplementation("org.junit.platform:junit-platform-reporting:1.10.1")
+
+    // JUnit is part of this project's main code (ReportedTest, the report
+    // listener), so the BOM that aligns its modules is declared there too;
+    // the test configurations inherit it.
+    implementation(platform("org.junit:junit-bom:5.10.1"))
+    implementation("org.junit.jupiter:junit-jupiter")
     implementation("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.junit.platform:junit-platform-reporting")
 
     implementation("com.aventstack:extentreports:5.0.9")
-    
-}
-
-sourceSets {
-    main {
-        java {
-            srcDir("build/generated-src/antlr/main")
-        }
-    }
-}
-
-tasks.generateGrammarSource {
-    maxHeapSize = "64m"
-    arguments.addAll(listOf(
-        "-visitor",
-        "-long-messages",
-        "-Xlog",
-        "-listener",
-        "-package", "crml.language.grammar",
-        "-lib", "src/main/antlr/crml/language/grammar"
-    ))
 }
 
 tasks.test {

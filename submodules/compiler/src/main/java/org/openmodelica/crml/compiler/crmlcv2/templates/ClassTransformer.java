@@ -4,6 +4,7 @@ import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.model.metamodel.ConstructorValue;
 import org.openmodelica.crml.compiler.crmlcv2.templates.value.ConstructorTransformer;
@@ -74,6 +75,15 @@ public final class ClassTransformer implements Modelica {
      * has a definition. The definition becomes an equation rather than a binding
      * because that is what makes the enclosing class a model rather than a
      * record.
+     *
+     * <p>A set of values ({@code Boolean {} flags}) is an array, as for a
+     * variable of a model (see {@link VariableTransformer}): of the size of its
+     * definition when that is known before the model runs, else unsized
+     * ({@code flags[:]}), and Modelica deduces the size when the object is
+     * instantiated. It deduces it from a binding only: the modification of the
+     * object ({@code Pump p(flags = {...})}, from a constructor or a harness),
+     * or the declaration's own binding. So an unsized member that has a
+     * definition gets it as a binding, not as an equation.
      */
     private void declare(TransformationContext ctx, Variable variable) {
         if (ConstructorTransformer.instantiatesClass(variable.getDefinition())) {
@@ -103,13 +113,23 @@ public final class ClassTransformer implements Modelica {
             }
         }
 
-        ComponentDeclaration component = component(declaredType, variable.getName());
+        // Sets of objects are left as they were: not translated yet (PATH_ACCESS_SPEC.md, section 11).
+        boolean array = VariableTransformer.isArray(variable) && PathSupport.classOf(variable) == null;
+        Integer size = array ? VariableTransformer.arraySize(variable) : null;
+        boolean unsized = array && size == null;
+
+        ComponentDeclaration component = definition != null && unsized
+            ? component(declaredType, variable.getName(), definition)
+            : component(declaredType, variable.getName());
+        if (array) {
+            component.getArrayDimensions().add(dimension(size == null ? null : integer(size)));
+        }
         if (Boolean.TRUE.equals(variable.getConstant())) {
             component.setVariability(Variability.CONSTANT);
         }
         ctx.declare(component, variable);
 
-        if (definition != null) {
+        if (definition != null && !unsized) {
             ctx.equate(eq(ref(variable.getName()), definition), variable);
         }
     }

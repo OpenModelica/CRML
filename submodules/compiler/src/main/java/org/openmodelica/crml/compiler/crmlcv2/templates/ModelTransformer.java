@@ -45,6 +45,11 @@ public final class ModelTransformer implements Modelica {
         }
 
 
+        // TODO(units): if types become Modelica classes, emit model.getAllTypes() here,
+        // before the classes, like the loops below: ctx.reserveClassName(name), build
+        // the definition, ctx.defineClass(definition, type). Partial types emit nothing.
+        // See submodules/language/TYPES_TRACKER.md, Code generation.
+
         // Classes first, in two passes. Every class is shelled and registered
         // before any body is populated, so a member or a super-class naming a
         // class declared later in the model still finds an object to point at -

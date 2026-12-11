@@ -2,8 +2,6 @@ package org.openmodelica.crml.language.dom.builders;
 
 import org.openmodelica.crml.language.dom.Recovery;
 
-import org.eclipse.emf.ecore.EClass;
-
 import crml.language.grammar.crmlParser.TypeContext;
 
 import org.openmodelica.crml.language.dom.BuildContext;
@@ -19,13 +17,11 @@ public class TypeReferenceBuilder {
     private final BuildContext builder;
     private final CRMLFactory factory;
     private final CRMLPackage metamodel;
-    private final EClass refclass;
 
     public TypeReferenceBuilder(BuildContext builder) {
         this.builder = builder;
         this.metamodel = builder.metamodel();
         this.factory = builder.factory();
-        this.refclass = metamodel.getUserTypereference();
     }
 
     public TypeReference reference(TypeContext context) {
@@ -43,7 +39,7 @@ public class TypeReferenceBuilder {
             UserTypereference ref =  factory.createUserTypereference();
             builder.link(
                 ref, 
-                refclass.getEStructuralFeature("domain"), 
+                metamodel.getUserTypereference_Domain(), 
                 Recovery.required(context.id(), "type name")
             );
             return ref;

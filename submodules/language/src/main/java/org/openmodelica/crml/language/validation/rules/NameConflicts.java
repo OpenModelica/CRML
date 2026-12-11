@@ -12,9 +12,7 @@ import org.openmodelica.crml.model.base.Namespace;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.CustomOperator;
-import org.openmodelica.crml.model.metamodel.Dependency;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 
 /**
@@ -36,8 +34,9 @@ import org.openmodelica.crml.model.metamodel.NamedEntity;
  * <li>for a root, one of its own members and a member of a {@code union}
  *     dependency (the merged set must have unique names);</li>
  * <li>for a root, members of two different dependencies. Reported on the
- *     later dependency, whether the name is used or not. One declaration
- *     reached through two dependencies is not a conflict;</li>
+ *     root's {@code superlibs}, with the later dependency as the third data
+ *     element, whether the name is used or not. One declaration reached
+ *     through two dependencies is not a conflict;</li>
  * <li>for a class with several superclasses, members of two of them.</li>
  * </ul>
  * A member of a class with the name of an inherited one is a redeclaration,
@@ -96,21 +95,16 @@ public class NameConflicts extends ValidationRule<Namespace> {
 
     /**
      * An own member and a member of a dependency, reported on the own member;
-     * members of two dependencies, reported on the later dependency.
+     * members of two dependencies, reported on {@code root.superlibs} and
+     * the later dependency.
      */
     private boolean checkDependencies(Library root, DiagnosticChain diagnostics) {
         boolean valid = true;
-        List<LibraryDependency> dependencies = new ArrayList<>();
         List<Library> bases = new ArrayList<>();
-        for (Dependency dependency : root.getSuperlibs()) {
-            if (!(dependency instanceof LibraryDependency)) {
-                continue;
+        for (Library base : root.getSuperlibs()) {
+            if (base == root || bases.contains(base)) {
+                continue; // a cycle (reported by the workspace), or listed twice (harmless)
             }
-            Library base = ((LibraryDependency) dependency).getLibrary();
-            if (base == null || base == root || bases.contains(base)) {
-                continue; // unbound or a cycle (reported by the workspace), or listed twice (harmless)
-            }
-            dependencies.add((LibraryDependency) dependency);
             bases.add(base);
         }
         for (NamedEntity own : root.getOwnedMembers()) {
@@ -133,7 +127,7 @@ public class NameConflicts extends ValidationRule<Namespace> {
                             + describe(root) + " provides " + describe(member) + " of " + declaring(member)
                             + ", which conflicts with " + describe(other) + " of " + declaring(other)
                             + ", provided by " + bases.get(i).getName(),
-                            dependencies.get(j), null);
+                            root, CRMLPackage.Literals.LIBRARY__SUPERLIBS, bases.get(j));
                         break;
                     }
                 }

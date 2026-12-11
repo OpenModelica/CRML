@@ -88,14 +88,6 @@ public class LiftTransformationTest implements Modelica {
         return reference;
     }
 
-    private static Variable classVariable(String name, org.openmodelica.crml.model.metamodel.Class clazz, Value definition) {
-        Variable variable = F.createVariable();
-        variable.setName(name);
-        variable.setDomain(classType(clazz));
-        variable.setDefinition(definition);
-        return variable;
-    }
-
     /** {@code Type name is { elements };}, a collection, as the parser marks it. */
     private static Variable setVariable(String name, BuiltinType domain, Variable... elements) {
         org.openmodelica.crml.model.metamodel.Set<Value> set = F.createSet();
@@ -840,7 +832,7 @@ public class LiftTransformationTest implements Modelica {
         u.setCollection(true);
         BinaryOperator sum = binary(BuiltinBinaryOperatorKind.ADD, element(u), refTo(u1));
 
-        assertTrue(sum.inferType().isUnknown());
+        assertTrue(sum.getInferredType().isUnknown());
 
         Direct direct = new Direct();
         Diagnostic diagnostic = rejection(() -> direct.region(sum));
@@ -938,14 +930,16 @@ public class LiftTransformationTest implements Modelica {
     /**
      * T15: where an inactive slot does not already hold undefined, the fold
      * reads the mask. Here the lifted result is of a class type, so the region
-     * cannot know that undefined is a value of it.
+     * cannot know that undefined is a value of it. The parameter is a Boolean:
+     * an operator with an object parameter is not translated
+     * (CustomOperator.ObjectParameter).
      */
     @Test
     public void anAggregatorMasksInactiveSlots() {
         org.openmodelica.crml.model.metamodel.Class k = F.createClass();
         k.setName("K");
-        // Operator [ K ] 'id' K a = a;
-        Variable a = classVariable("a", k, null);
+        // Operator [ K ] 'id' Boolean a = a;
+        Variable a = variable("a", BuiltinType.BOOLEAN, null);
         UserOperator id = F.createUserOperator();
         id.setDomain(classType(k));
         id.getHeader().add(keyword("'id'"));
@@ -954,22 +948,13 @@ public class LiftTransformationTest implements Modelica {
 
         Fixture fx = new Fixture(id);
         fx.model.getClasses().add(k);
-        Variable k1 = classVariable("k1", k, null);
-        Variable k2 = classVariable("k2", k, null);
-        org.openmodelica.crml.model.metamodel.Set<Value> elements = F.createSet();
-        elements.getElements().add(refTo(k1));
-        elements.getElements().add(refTo(k2));
-        Variable ks = classVariable("KS", k, elements);
-        fx.model.getVariables().add(k1);
-        fx.model.getVariables().add(k2);
-        fx.model.getVariables().add(ks);
 
-        TranslationResult result = fx.translate("r", and(call(id, element(ks))));
+        TranslationResult result = fx.translate("r", and(call(id, element(fx.a))));
 
         assertContains(result.text(),
             "K op_id_out1[op_id_size1];",
             // No undefined is written into a result of unknown type ...
-            "op_id_out1[i1] = op_id(KS[i1]);",
+            "op_id_out1[i1] = op_id(A[i1]);",
             // ... so the fold asks the mask.
             "and_acc1[i2 + 1] = CRMLtoModelica.Functions.and4(and_acc1[i2], "
                 + "if op_id_mask1[i2] then op_id_out1[i2] else " + UNDEFINED + ");");

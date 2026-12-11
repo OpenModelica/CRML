@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Assumptions;
@@ -14,22 +15,24 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.TranslationResult;
 import org.openmodelica.crml.compiler.util.CodeWrapper;
-import org.openmodelica.crml.compiler.util.CompilerRoot;
 import org.openmodelica.crml.compiler.util.CrmlFrontEnd;
 import org.openmodelica.crml.compiler.util.DiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ObjectModelWrapper;
 import org.openmodelica.crml.compiler.util.ResourceDiagnosticsWrapper;
 import org.openmodelica.crml.compiler.util.ThrowableWrapper;
 import org.openmodelica.crml.compiler.util.TraceWrapper;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.workspace.CrmlWorkspace;
+import org.openmodelica.crml.testresources.SpecDocExamples;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ReportedTest;
 
 /**
  * Base for the OMCv2 (OM to Modelica) specification report: parses a CRML model,
  * builds its object model and feeds it to {@link org.openmodelica.crml.compiler.crmlcv2.OMCv2}, reporting the object
  * model, the generated Modelica, the CRML-to-Modelica trace and the diagnostics.
- * Subclasses only provide the subset of {@link #SPEC_DOC_EXAMPLES} they cover via
- * a static {@code fileNameSource()}.
+ * Subclasses only provide the models they cover via a static
+ * {@code fileNameSource()}: the examples of one type of the specification
+ * document ({@link SpecDocExamples}), or the models of a {@link TestSet}.
  *
  * <p>The translation no longer throws when it meets a construct it cannot map,
  * so "did not throw" would be a vacuous assertion. What is asserted instead is
@@ -39,21 +42,12 @@ import org.openmodelica.crml.testutil.ReportedTest;
  * {@link Diagnostic.Category category}. An incomplete translation fails.
  */
 public abstract class OMCv2SpecificationTest extends ReportedTest {
-    protected static final Path TEST_MODELS = CompilerRoot.RESOURCES.resolve("testModels");
-    protected static final Path SPEC_DOC_EXAMPLES = TEST_MODELS.resolve("spec-doc-examples");
-
-    protected static List<Path> docExamples(String prefix) {
-        return TestResourcesRoot.listFiles(SPEC_DOC_EXAMPLES,
-            f -> f.getFileName().toString().startsWith(prefix));
-    }
-
-    /** Every .crml directly under {@code testModels/<first>/<rest...>}. */
-    protected static List<Path> modelsIn(String first, String... rest) {
-        Path directory = TEST_MODELS.resolve(first);
-        for (String segment : rest) {
-            directory = directory.resolve(segment);
-        }
-        return CompilerRoot.fileNameSourceHelper(directory);
+    /**
+     * The folders whose libraries the models may use, loaded before each is
+     * translated: none, unless a subclass's models use libraries.
+     */
+    protected List<Path> libraryPath() {
+        return Collections.emptyList();
     }
 
     @ParameterizedTest
@@ -61,7 +55,9 @@ public abstract class OMCv2SpecificationTest extends ReportedTest {
     public void translateToModelica(final Path fileName) throws IOException {
         emit(fileName, "CRML model");
 
-        CrmlFrontEnd run = CrmlFrontEnd.run(fileName);
+        CrmlWorkspace workspace = new CrmlWorkspace(libraryPath());
+        workspace.loadLibraryPath();
+        CrmlFrontEnd run = CrmlFrontEnd.run(workspace, fileName);
         if (run.hasSyntaxErrors()) {
             emit(CodeWrapper.of(String.join(System.lineSeparator(), run.syntaxErrors())), "Syntax errors");
         }

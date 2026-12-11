@@ -5,6 +5,7 @@ import java.util.List;
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.CaseDiscovery;
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.Level;
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.TestCase;
+import org.openmodelica.crml.testresources.TestSet;
 
 /**
  * The examples of the specification document, each taken as far as its
@@ -21,6 +22,6 @@ public class VerificationSpecDoc extends MonitorTest {
     }
 
     static List<TestCase> cases() {
-        return CaseDiscovery.discover("spec-doc-examples");
+        return CaseDiscovery.discover(TestSet.SPEC_DOC_EXAMPLES);
     }
 }

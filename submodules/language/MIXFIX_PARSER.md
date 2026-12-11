@@ -505,7 +505,7 @@ excluded from the scope list partly for this reason.
 There is no unit test for `MixfixParser` alone. It is covered through the workspace:
 - `CrmlWorkspaceTest`: `ambiguousCallIsReportedAtItsPosition`,
   `unresolvedCallIsReportedAtItsFirstElement`, `stageExceptionKeepsItsCause`, and the stage
-  trace through `InspectingWorkspace`.
+  trace through `InspectingPipeline`.
 - `ScopesTest`: `operatorsOwnFirstThenDependencies`,
   `anOwnOperatorHidesALibraryOperatorWithTheSameSignature`,
   `operatorsWithoutKeywordsAreNotGivenToTheMixfixParser`,

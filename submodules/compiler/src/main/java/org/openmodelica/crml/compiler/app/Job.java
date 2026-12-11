@@ -112,8 +112,9 @@ final class Job {
      * {@link #target}. Problems are printed on {@code err}, prefixed with the
      * source file; the --print-* sections go to {@code out}. A translation
      * with errors is still written, so it can be inspected, but fails. A model
-     * with errors before translation (syntax, building, linking, operator
-     * calls) is not translated.
+     * with errors before translation (syntax, building, operator calls, or
+     * found by validation: unresolved references, the CRML rules, missing
+     * dependencies) is not translated. Warnings are printed and do not fail.
      */
     Outcome compile(CRMLCompilerConfig config, PrintStream out, PrintStream err) {
         try {
@@ -124,14 +125,16 @@ final class Job {
             if (config.printAst() && parsed != null && parsed.ast() != null) {
                 section(out, "AST", parsed.toPrettyTree());
             }
-            if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
-                reportAll(err, resource.getErrors(), config.stacktrace());
+            if (parsed != null && parsed.syntax().hasErrors()) {
+                reportAll(err, resource.getDiagnostics(), config.stacktrace());
                 return Outcome.FAILED;
             }
 
             EObject root = buildObjectModel(workspace, resource, config.printDom(), out);
-            if (!resource.getErrors().isEmpty()) {
-                reportAll(err, resource.getErrors(), config.stacktrace());
+            // Resolving checked the CRML rules; validating adds the constraints of EMF.
+            workspace.validate(resource);
+            reportAll(err, resource.getDiagnostics(), config.stacktrace());
+            if (!resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR).isEmpty()) {
                 return Outcome.FAILED;
             }
 
@@ -222,17 +225,15 @@ final class Job {
 
     /**
      * Prints the diagnostics of the CRML front end, one per line as
-     * {@code file:line:column: ERROR KIND: message}, and with {@code stacktrace}
-     * the exception behind each one that has one.
+     * {@code file:line:column: SEVERITY KIND: message}, and with
+     * {@code stacktrace} the exception behind each one that has one.
      */
-    private void reportAll(PrintStream err, List<Resource.Diagnostic> diagnostics, boolean stacktrace) {
-        for (Resource.Diagnostic diagnostic : diagnostics) {
-            String kind = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getKind() + ": " : "";
-            err.println(source + ":" + diagnostic.getLine() + ":" + diagnostic.getColumn() + ": ERROR "
-                    + kind + diagnostic.getMessage());
-            Throwable cause = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getCause() : null;
-            if (stacktrace && cause != null) {
-                cause.printStackTrace(err);
+    private void reportAll(PrintStream err, List<CrmlDiagnostic> diagnostics, boolean stacktrace) {
+        for (CrmlDiagnostic diagnostic : diagnostics) {
+            err.println(source + ":" + diagnostic.getLine() + ":" + diagnostic.getColumn() + ": "
+                    + diagnostic.getSeverity() + " " + diagnostic.getKind() + ": " + diagnostic.getMessage());
+            if (stacktrace && diagnostic.getCause() != null) {
+                diagnostic.getCause().printStackTrace(err);
             }
         }
     }

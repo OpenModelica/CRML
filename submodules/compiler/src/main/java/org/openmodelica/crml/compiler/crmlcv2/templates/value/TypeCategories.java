@@ -7,7 +7,7 @@ import org.openmodelica.crml.model.metamodel.BuiltinType;
  * the string generator's {@code ValueGenUtil}.
  *
  * <p>The "OrUnknown" predicates let generation proceed when
- * {@code Value#inferType()} cannot type an operand, while a definitively-known
+ * {@code Value#getInferredType()} cannot type an operand, while a definitively-known
  * incompatible type still fails.
  */
 public final class TypeCategories {

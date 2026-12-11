@@ -17,13 +17,14 @@ import java.util.stream.Stream;
 
 import org.eclipse.emf.ecore.resource.Resource;
 import org.junit.jupiter.api.Test;
+import org.openmodelica.crml.language.util.LanguageModelsRoot;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.model.metamodel.Model;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Files with syntax or build errors get a partial DOM: what could be built.
- * The cases of {@code testModels/incomplete} state what must be in it
+ * The cases of {@code languageModels/incomplete} state what must be in it
  * ({@code IncompleteModelTest}); this checks how the problems are reported.
  */
 public class PartialDomTest {
@@ -34,7 +35,7 @@ public class PartialDomTest {
         CrmlResource r = ws.load("model M is {\n  Boolean x is true\n  Boolean y is x;\n};");
         ws.resolve();
 
-        assertEquals(CrmlResource.State.SYNTAX_ERRORS, r.getState(), "the state tells there were syntax errors");
+        assertTrue(r.getParsed().syntax().hasErrors(), "the parse result tells there were syntax errors");
         assertFalse(r.isComplete());
         assertFalse(r.needsResolving(), "resolved once");
         Model m = (Model) r.getRoot();
@@ -50,7 +51,7 @@ public class PartialDomTest {
         CrmlResource r = ws.load("library L is {\n  Boolean y is true;\n  Template b1 'or' b2 = not (not b1 and not b2);\n};");
         ws.resolve();
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, r.getState());
+        assertFalse(r.getParsed().syntax().hasErrors(), "no syntax errors: building failed");
         assertFalse(r.isComplete());
         assertEquals(1, ((org.openmodelica.crml.model.metamodel.Library) r.getRoot()).getOperators().size());
         assertEquals(Collections.singletonList(Kind.DOM_BUILD), kinds(r));
@@ -77,7 +78,7 @@ public class PartialDomTest {
     void anIncompleteFileFailsNoStage() throws IOException {
         // No exception while building, linking or resolving the incomplete
         // models: what an editor shows as a compiler failure.
-        Path cases = TestResourcesRoot.RESOURCES.resolve("testModels").resolve("incomplete");
+        Path cases = LanguageModelsRoot.RESOURCES.resolve("incomplete");
         List<Path> files;
         try (Stream<Path> walk = Files.walk(cases)) {
             files = walk.filter(p -> p.toString().endsWith(".crml")).sorted().collect(Collectors.toList());
@@ -91,7 +92,7 @@ public class PartialDomTest {
             if (r.getRoot() == null) {
                 failures.add(file.getFileName() + ": no DOM");
             }
-            for (Resource.Diagnostic d : r.getErrors()) {
+            for (Resource.Diagnostic d : r.getDiagnostics(Severity.ERROR)) {
                 if (((CrmlDiagnostic) d).getCause() != null) {
                     failures.add(file.getFileName() + ": " + d);
                 }
@@ -101,6 +102,6 @@ public class PartialDomTest {
     }
 
     private static List<Kind> kinds(CrmlResource r) {
-        return r.getErrors().stream().map(d -> ((CrmlDiagnostic) d).getKind()).collect(Collectors.toList());
+        return r.getDiagnostics(Severity.ERROR).stream().map(d -> ((CrmlDiagnostic) d).getKind()).collect(Collectors.toList());
     }
 }

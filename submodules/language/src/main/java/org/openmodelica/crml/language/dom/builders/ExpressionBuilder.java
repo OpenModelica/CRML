@@ -1,8 +1,6 @@
 package org.openmodelica.crml.language.dom.builders;
 
-import org.openmodelica.crml.language.dom.Recovery;
 
-import org.eclipse.emf.ecore.EClass;
 
 import crml.language.grammar.crmlParser.DurationContext;
 import crml.language.grammar.crmlParser.ExpContext;
@@ -26,26 +24,27 @@ import org.openmodelica.crml.model.metamodel.SequenceValue;
 import org.openmodelica.crml.model.metamodel.Set;
 import org.openmodelica.crml.model.metamodel.UnaryOperator;
 import org.openmodelica.crml.model.metamodel.Value;
-import org.openmodelica.crml.model.metamodel.VariableReference;
 
 public class ExpressionBuilder {
     private final BuildContext builder;
     private final CRMLFactory factory;
-    private final EClass varref;
     private final BinaryExpressionBuilder binary;
     private final UnaryExpressionBuilder unary;
     private final LiftBuilder lifter;
     private final ConstructorBuilder constructors;
+    private final UnitBuilder units;
+    private final PathBuilder paths;
 
     
     public ExpressionBuilder(BuildContext builder) { 
         this.builder = builder; 
         this.factory = builder.factory();
-        this.varref = builder.metamodel().getVariableReference();
         this.binary = new BinaryExpressionBuilder(builder);
         this.unary = new UnaryExpressionBuilder(builder);
         this.lifter = new LiftBuilder(builder);
         this.constructors = new ConstructorBuilder(builder);
+        this.units = new UnitBuilder(builder);
+        this.paths = new PathBuilder(builder);
     }
 
     public Value value(ExpContext context){
@@ -55,7 +54,12 @@ public class ExpressionBuilder {
 
             SingleBuildResult<?> buildres = builder.build(context.sub_exp().exp(), SingleBuildResult.class);
             unop.setValue(buildres.<Value>result());
-            return unop;
+            if (context.sub_exp().alias() == null) {
+                return unop;
+            }
+            // (e) [bar]: the cast is recorded at the whole expression; the parentheses, at themselves.
+            builder.position(unop, context.sub_exp());
+            return units.withUnit(unop, context.sub_exp().alias());
         } else if(context.constant()!=null){
             SingleBuildResult<?> buildres = builder.build(context.constant(), SingleBuildResult.class);
             return buildres.<Value>result();
@@ -135,9 +139,10 @@ public class ExpressionBuilder {
             return head;
 
         } else if(context.id() != null) {
-            VariableReference ref = factory.createVariableReference();
-            builder.link(ref, varref.getEStructuralFeature("variable"), Recovery.required(context.id(), "name"));
-            return ref;
+            return paths.get(context.id());
+        } else if(context.crml_component_reference() != null) {
+            // sys.pumps.nocav
+            return paths.get(context.crml_component_reference());
         } else if(context.integrate() != null) {
             IntegrateContext intcontext = context.integrate();
             IntegrateValue integrate = factory.createIntegrateValue();

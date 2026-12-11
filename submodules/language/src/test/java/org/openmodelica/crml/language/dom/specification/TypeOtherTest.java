@@ -2,33 +2,24 @@ package org.openmodelica.crml.language.dom.specification;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.util.TestSetArguments;
+import org.openmodelica.crml.testresources.SpecDocExamples;
 import org.openmodelica.crml.testutil.ModelExpectation;
-import org.openmodelica.crml.testutil.ReportedTest;
 
 public class TypeOtherTest extends DomSpecificationTest {
 
+    /** The examples of the types that have no test of their own, and of no type. */
     static List<Arguments> fileNameSource() {
-        return getDocExamples();
-    }
-
-    static List<Arguments> getDocExamples() {
-        List<String> testedElsewhere = Arrays.asList(
-                "Boolean", "Clock", "Event", "Integer", "Operator",
-                "Period", "Real", "String", "Template");
-        List<Arguments> tests = new ArrayList<>();
-        TestResourcesRoot.listFiles(TestResourcesRoot.RESOURCES.resolve("testModels/spec-doc-examples"), f -> {
-            String name = f.getFileName().toString();
-            return testedElsewhere.stream().noneMatch(name::startsWith);
-        }).forEach(f -> tests.add(Arguments.of(f, ModelExpectation.CORRECT, false)));
-        return tests;
+        return TestSetArguments.parsable(SpecDocExamples.except(
+            SpecDocExamples.BOOLEAN, SpecDocExamples.CLOCK, SpecDocExamples.EVENT,
+            SpecDocExamples.INTEGER, SpecDocExamples.OPERATOR, SpecDocExamples.PERIOD,
+            SpecDocExamples.PERIODS, SpecDocExamples.REAL, SpecDocExamples.STRING,
+            SpecDocExamples.TEMPLATE));
     }
 
     @ParameterizedTest

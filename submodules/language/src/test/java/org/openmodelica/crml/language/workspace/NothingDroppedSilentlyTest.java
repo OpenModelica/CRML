@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.model.metamodel.Variable;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
  * Every way building the DOM can leave out a part of a model that parses
@@ -52,9 +53,9 @@ public class NothingDroppedSilentlyTest {
     void aPartLeftOutIsAnError(String part, String source) {
         CrmlResource resource = new CrmlWorkspace().load(source);
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, resource.getState(), part + ": " + resource.getErrors());
+        assertFalse(resource.getParsed().syntax().hasErrors(), part + ": " + resource.getDiagnostics(Severity.ERROR));
         assertFalse(resource.isComplete());
-        assertTrue(kinds(resource).contains(Kind.DOM_BUILD), part + ": " + resource.getErrors());
+        assertTrue(kinds(resource).contains(Kind.DOM_BUILD), part + ": " + resource.getDiagnostics(Severity.ERROR));
         assertTrue(hasVariable((Model) resource.getRoot(), "ok"), "the rest of the model is built");
     }
 
@@ -64,14 +65,14 @@ public class NothingDroppedSilentlyTest {
         CrmlResource resource = new CrmlWorkspace().load(
             "model M is {\n\t// a comment\n\tclass K is { // another\n\t\tBoolean a is true; };\n\tBoolean ok is true;\n};");
 
-        assertTrue(resource.getErrors().isEmpty(), resource.getErrors().toString());
+        assertTrue(resource.getDiagnostics(Severity.ERROR).isEmpty(), resource.getDiagnostics(Severity.ERROR).toString());
         assertTrue(resource.isComplete());
         assertTrue(hasVariable((Model) resource.getRoot(), "ok"));
     }
 
     private static List<Kind> kinds(CrmlResource resource) {
         List<Kind> kinds = new ArrayList<Kind>();
-        for (Resource.Diagnostic error : resource.getErrors()) {
+        for (Resource.Diagnostic error : resource.getDiagnostics(Severity.ERROR)) {
             if (error instanceof CrmlDiagnostic) {
                 kinds.add(((CrmlDiagnostic) error).getKind());
             }

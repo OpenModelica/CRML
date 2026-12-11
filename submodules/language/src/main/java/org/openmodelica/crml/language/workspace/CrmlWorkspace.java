@@ -2,16 +2,16 @@ package org.openmodelica.crml.language.workspace;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,34 +19,19 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.emf.common.util.BasicDiagnostic;
-import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.common.util.Diagnostic;
+import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EReference;
+import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.resource.ResourceSet;
 import org.eclipse.emf.ecore.resource.impl.ResourceSetImpl;
 import org.eclipse.emf.ecore.util.EcoreUtil;
-import org.openmodelica.crml.language.dom.DomModification;
-import org.openmodelica.crml.language.dom.UnresolvedLink;
-import org.openmodelica.crml.language.dom.builders.LiftBuilder;
-import org.openmodelica.crml.language.opcall.MixfixParser;
-import org.openmodelica.crml.language.scope.Resolution;
-import org.openmodelica.crml.language.scope.Resolution.Status;
-import org.openmodelica.crml.language.scope.ScopeEntry;
+import org.eclipse.emf.ecore.util.InternalEList;
 import org.openmodelica.crml.language.validation.CRMLValidator;
-import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
-import org.openmodelica.crml.language.workspace.StageResult.BindResult;
-import org.openmodelica.crml.language.workspace.StageResult.CallResult;
-import org.openmodelica.crml.language.workspace.StageResult.LiftResult;
-import org.openmodelica.crml.language.workspace.StageResult.LinkResult;
-import org.openmodelica.crml.model.base.Namespace;
-import org.openmodelica.crml.model.metamodel.Dependency;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
-import org.openmodelica.crml.model.metamodel.Liftable;
-import org.openmodelica.crml.model.metamodel.NamedEntity;
-import org.openmodelica.crml.model.metamodel.Sequence;
 
 /**
  * All CRML files of one run (one CLI invocation, one test case, one editor
@@ -57,18 +42,24 @@ import org.openmodelica.crml.model.metamodel.Sequence;
  * CrmlWorkspace ws = new CrmlWorkspace(Collections.singletonList(libraryDir));
  * ws.loadLibraryPath();
  * CrmlResource model = ws.load(modelFile);
- * ws.resolve();
+ * ws.resolve(model.getURI());
  * Diagnostic d = ws.validate(model);
  * }</pre>
  *
- * <p>Wraps a plain {@link ResourceSetImpl} instead of extending it. The
- * per-run state other code needs (the {@link RootIndex}) is attached to the
- * resource set as an adapter.
+ * <p>The workspace coordinates: it hands each text to its resource, which
+ * parses it and builds its DOM; it keeps the {@link RootIndex} of declared
+ * names and dependencies; it has the stages run (by a package-private
+ * pipeline) and installs what they found in each resource as its
+ * {@link Analysis}. A change is never repaired in place: the files it
+ * affects are rebuilt from their parse trees and resolved again.
+ *
+ * <p>Wraps a plain {@link ResourceSetImpl} instead of extending it.
  */
 public class CrmlWorkspace {
 
     private final ResourceSet resourceSet = new ResourceSetImpl();
     private final RootIndex index = new RootIndex();
+    private final Pipeline pipeline;
     private final List<Path> libraryPath;
     private int inlineCount;
 
@@ -77,14 +68,19 @@ public class CrmlWorkspace {
      *        file in them is loaded by {@link #loadLibraryPath()}
      */
     public CrmlWorkspace(List<Path> libraryPath) {
-        this.libraryPath = Collections.unmodifiableList(new ArrayList<>(libraryPath));
-        resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap()
-            .put(CrmlResourceFactory.EXTENSION, new CrmlResourceFactory());
-        resourceSet.eAdapters().add(index);
+        this(libraryPath, new Pipeline());
     }
 
     public CrmlWorkspace() {
         this(Collections.<Path>emptyList());
+    }
+
+    /** A workspace that runs the stages with {@code pipeline}, e.g. one of a test that inspects them. */
+    CrmlWorkspace(List<Path> libraryPath, Pipeline pipeline) {
+        this.libraryPath = Collections.unmodifiableList(new ArrayList<>(libraryPath));
+        this.pipeline = pipeline;
+        resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap()
+            .put(CrmlResourceFactory.EXTENSION, new CrmlResourceFactory());
     }
 
     /** The resource set holding every file of the run. */
@@ -120,63 +116,299 @@ public class CrmlWorkspace {
     }
 
     /**
-     * Loads one file: parses it and builds its DOM, without linking. Loading
-     * the same file twice returns the same resource. The file is read as
-     * CRML whatever its extension. Its diagnostics name it by {@code file}
-     * as given, its URI is absolute.
+     * Loads one file: reads it once, parses it and builds its DOM, without
+     * linking, as {@link #put} does with its text. Loading the same file
+     * again returns the same resource without reading it. The file is read
+     * as CRML whatever its extension. Its diagnostics name it by
+     * {@code file} as given, its URI is absolute.
      *
      * @throws IOException if the file cannot be read
      */
     public CrmlResource load(Path file) throws IOException {
-        CrmlResource resource = resourceFor(uri(file));
-        if (!resource.isLoaded()) {
-            // Diagnostics name the file as the caller did, e.g. relative to
-            // the working directory on the command line.
-            resource.setLocation(file.toString());
-            // Read through the Path, not the URI: the file may be in a jar
-            // (test resources), which EMF's URI converter cannot open.
-            try (InputStream in = Files.newInputStream(file)) {
-                resource.load(in, null);
-            } catch (IOException e) {
-                resourceSet.getResources().remove(resource);
-                throw e;
-            }
+        URI uri = uri(file);
+        CrmlResource existing = resource(uri);
+        if (existing != null && existing.isLoaded()) {
+            return existing;
         }
-        index.add(resource);
-        return resource;
+        // Read through the Path, not the URI: the file may be in a jar
+        // (test resources), which EMF's URI converter cannot open.
+        String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        CrmlResource resource = resourceFor(uri);
+        // Diagnostics name the file as the caller did, e.g. relative to
+        // the working directory on the command line.
+        resource.setLocation(file.toString());
+        return change(resource, text).resource();
     }
 
     /**
      * Loads CRML text that is not read from a file, e.g. an editor buffer or
-     * a test model. If a resource with this URI is already loaded, it is
-     * unloaded and loaded again from {@code content}; objects of other
-     * resources that refer into it then point to proxies, so its dependents
-     * have to be loaded again as well.
+     * a test model: {@link #put(URI, String)}, then the resource.
      *
      * @param uri identifies the text in diagnostics; it is not read
      */
-    public CrmlResource load(URI uri, String content) {
-        CrmlResource resource = resourceFor(uri);
-        if (resource.isLoaded()) {
-            index.remove(resource);
-            resource.unload();
-        }
-        try {
-            resource.load(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), null);
-        } catch (IOException e) {
-            // Not expected when reading from memory.
-            throw new UncheckedIOException(e);
-        }
-        index.add(resource);
-        return resource;
+    public CrmlResource load(URI uri, String text) {
+        return put(uri, text).resource();
     }
 
     /**
      * Loads CRML text under a fresh {@code inline:} URI, see
      * {@link #load(URI, String)}.
      */
-    public CrmlResource load(String content) {
-        return load(URI.createURI("inline:/text" + (++inlineCount) + "." + CrmlResourceFactory.EXTENSION), content);
+    public CrmlResource load(String text) {
+        return load(URI.createURI("inline:/text" + (++inlineCount) + "." + CrmlResourceFactory.EXTENSION), text);
+    }
+
+    /**
+     * Makes {@code text} the content of the file {@code uri}, and invalidates
+     * what depended on what it had before. If {@code text} is the text the
+     * file already has, nothing is done ({@link Invalidation#changed()} is
+     * false), so a client may put a document as often as it likes.
+     * Otherwise:
+     *
+     * <ol>
+     * <li>The files that depend, directly or through other files, on the name
+     *     the file declared are affected. Dependencies are read from the
+     *     headers, so files whose DOM could not be built count too. Only the
+     *     affected files that are linked (resolved, or with a dependency
+     *     bound) count: one that was never linked refers to nothing.</li>
+     * <li>References into the file and into the affected files, held outside
+     *     them (e.g. by a model built in code), are removed
+     *     ({@link Invalidation#cleared()}). Other proxies are left alone.</li>
+     * <li>The file is unloaded and loaded from {@code text}.</li>
+     * <li>Each affected file is {@linkplain Invalidation#invalidated() rebuilt}
+     *     from its parse tree: all its objects are new.</li>
+     * <li>The same is done for the files that depend on the name the file
+     *     declares now, if it changed: a dependency that was missing or
+     *     ambiguous may bind now, or the other way round.</li>
+     * </ol>
+     *
+     * The affected files are resolved again when next asked for, after the
+     * file. Afterwards no reference into the old content is left, not even
+     * as a proxy.
+     *
+     * <p>A DOM changed in code is not reset by putting its text again: the
+     * text did not change. {@link #remove} it first.
+     *
+     * @param uri identifies the text in diagnostics; it is not read
+     */
+    public Invalidation put(URI uri, String text) {
+        CrmlResource resource = resourceFor(uri);
+        if (resource.isLoaded() && text.equals(resource.getText())) {
+            return Invalidation.unchanged(resource);
+        }
+        return change(resource, text);
+    }
+
+    /**
+     * Removes the file {@code uri}: references into it and into the files
+     * that depend on it, held outside them, are removed; it is unloaded and
+     * taken out of the resource set; and the files that depend on it and are
+     * linked are {@linkplain Invalidation#invalidated() rebuilt}, so that
+     * resolving them again reports the dependency as missing. Does nothing if
+     * no file is loaded under {@code uri}.
+     */
+    public Invalidation remove(URI uri) {
+        CrmlResource resource = resource(uri);
+        if (resource == null) {
+            return Invalidation.unchanged(null);
+        }
+        Changes changes = new Changes();
+        List<CrmlResource> dependents = resource.isLoaded()
+            ? linkedDependents(declaredNames(resource), identitySetOf(resource))
+            : Collections.<CrmlResource>emptyList();
+        Set<CrmlResource> going = identitySet(dependents);
+        going.add(resource);
+        changes.cleared.addAll(clearReferencesInto(going));
+        index.remove(resource);
+        resource.unload();
+        resourceSet.getResources().remove(resource);
+        rebuild(dependents, changes);
+        return changes.result(resource);
+    }
+
+    /** Loads {@code text} into {@code resource}, which may be loaded already, and invalidates its dependents. */
+    private Invalidation change(CrmlResource resource, String text) {
+        Changes changes = new Changes();
+        List<CrmlResource> before = Collections.emptyList();
+        if (resource.isLoaded()) {
+            before = linkedDependents(declaredNames(resource), identitySetOf(resource));
+            Set<CrmlResource> going = identitySet(before);
+            going.add(resource);
+            changes.cleared.addAll(clearReferencesInto(going));
+            index.remove(resource);
+            resource.unload();
+        }
+        try {
+            resource.load(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), null);
+        } catch (IOException e) {
+            // Not expected when reading from memory.
+            throw new UncheckedIOException(e);
+        }
+        index.add(resource);
+        rebuild(before, changes);
+        // A name declared now, and not before, can bind a dependency that was missing.
+        Set<CrmlResource> done = identitySet(before);
+        done.add(resource);
+        List<CrmlResource> after = linkedDependents(declaredNames(resource), done);
+        if (!after.isEmpty()) {
+            changes.cleared.addAll(clearReferencesInto(identitySet(after)));
+            rebuild(after, changes);
+        }
+        return changes.result(resource);
+    }
+
+    // ---------------------------------------------------------------------
+    // Invalidation
+    // ---------------------------------------------------------------------
+
+    /** What a change did so far. */
+    private static final class Changes {
+        final List<CrmlResource> invalidated = new ArrayList<>();
+        final List<Invalidation.ClearedReference> cleared = new ArrayList<>();
+
+        Invalidation result(CrmlResource resource) {
+            // A holder in an affected file is built again, not left without its reference.
+            Set<Resource> affected = identitySet(invalidated);
+            List<Invalidation.ClearedReference> outside = new ArrayList<>(cleared);
+            outside.removeIf(reference -> affected.contains(reference.holderResource()));
+            return new Invalidation(resource, true, invalidated, outside);
+        }
+    }
+
+    /** Rebuilds {@code dependents}, whose references from elsewhere are removed already. */
+    private static void rebuild(List<CrmlResource> dependents, Changes changes) {
+        for (CrmlResource dependent : dependents) {
+            dependent.rebuild();
+            changes.invalidated.add(dependent);
+        }
+    }
+
+    /**
+     * The files that depend on one of {@code names}, directly or through other
+     * files, read from their headers, and that are linked. {@code excluded}
+     * are left out, but followed.
+     */
+    private List<CrmlResource> linkedDependents(Set<String> names, Set<CrmlResource> excluded) {
+        List<CrmlResource> linked = new ArrayList<>();
+        for (CrmlResource resource : index.dependents(names)) {
+            if (!excluded.contains(resource) && linked(resource)) {
+                linked.add(resource);
+            }
+        }
+        return linked;
+    }
+
+    /**
+     * True if {@code resource} may refer into other files, or has findings
+     * about them: it was resolved, or it was linked or has a dependency
+     * bound. A file that was never linked refers to nothing and has nothing
+     * to undo, so loading a library path before the first resolution costs
+     * nothing.
+     */
+    private static boolean linked(CrmlResource resource) {
+        if (resource.getAnalysis() != null) {
+            return true;
+        }
+        EObject root = resource.getRoot();
+        if (root == null) {
+            return false;
+        }
+        // The size, not the elements: they may be unloaded already, and are not resolved.
+        return resource.isLinked() || root instanceof Library && !((Library) root).getSuperlibs().isEmpty();
+    }
+
+    /** The name {@code resource} declares, if its header could be read. */
+    private static Set<String> declaredNames(CrmlResource resource) {
+        RootHeader header = resource.getHeader();
+        return header == null || header.name() == null
+            ? new HashSet<>() : new HashSet<>(Collections.singleton(header.name()));
+    }
+
+    /**
+     * Removes every reference that objects outside {@code unloading} hold to
+     * objects inside it. Run before unloading or rebuilding, so the targets
+     * are still real objects and no proxy is resolved; proxies the holders
+     * have to anything else are not touched. Derived references are
+     * computed, so they are left alone.
+     */
+    private List<Invalidation.ClearedReference> clearReferencesInto(Set<CrmlResource> unloading) {
+        Set<EObject> targets = identitySet(Collections.<EObject>emptyList());
+        for (CrmlResource resource : unloading) {
+            for (TreeIterator<EObject> it = resource.getAllContents(); it.hasNext();) {
+                targets.add(it.next());
+            }
+        }
+        List<Resource> holders = new ArrayList<>();
+        for (Resource resource : resourceSet.getResources()) {
+            if (!unloading.contains(resource)) {
+                holders.add(resource);
+            }
+        }
+        List<Invalidation.ClearedReference> cleared = new ArrayList<>();
+        if (targets.isEmpty() || holders.isEmpty()) {
+            return cleared;
+        }
+        for (Map.Entry<EObject, Collection<EStructuralFeature.Setting>> usage
+                : new Usages(holders).usagesOf(targets).entrySet()) {
+            for (EStructuralFeature.Setting setting : usage.getValue()) {
+                Invalidation.ClearedReference reference = clear(setting, usage.getKey());
+                if (reference != null) {
+                    cleared.add(reference);
+                }
+            }
+        }
+        return cleared;
+    }
+
+    /**
+     * Removes {@code target} from {@code setting}; null if it is a derived or
+     * unchangeable reference, which is left alone.
+     */
+    private static Invalidation.ClearedReference clear(EStructuralFeature.Setting setting, EObject target) {
+        EStructuralFeature feature = setting.getEStructuralFeature();
+        if (!(feature instanceof EReference) || feature.isDerived() || !feature.isChangeable()) {
+            return null;
+        }
+        EObject holder = setting.getEObject();
+        Resource holderResource = holder.eResource();
+        if (feature.isMany()) {
+            // Found without resolving, so other proxies in the list stay as they are.
+            InternalEList<?> list = (InternalEList<?>) holder.eGet(feature, false);
+            for (int i = list.basicIndexOf(target); i >= 0; i = list.basicIndexOf(target)) {
+                list.remove(i);
+            }
+        } else {
+            holder.eUnset(feature);
+        }
+        return new Invalidation.ClearedReference(holder, (EReference) feature, target, holderResource);
+    }
+
+    /** Finds the references to given objects without resolving a proxy or loading a resource. */
+    private static final class Usages extends EcoreUtil.UsageCrossReferencer {
+        private static final long serialVersionUID = 1L;
+
+        Usages(Collection<?> holders) {
+            super(holders);
+        }
+
+        @Override
+        protected boolean resolve() {
+            return false;
+        }
+
+        Map<EObject, Collection<EStructuralFeature.Setting>> usagesOf(Collection<?> targets) {
+            return findAllUsage(targets);
+        }
+    }
+
+    private static <T> Set<T> identitySet(Collection<? extends T> elements) {
+        Set<T> set = Collections.newSetFromMap(new IdentityHashMap<>());
+        set.addAll(elements);
+        return set;
+    }
+
+    private static <T> Set<T> identitySetOf(T element) {
+        return identitySet(Collections.singletonList(element));
     }
 
     /** A file URI for a file of the default file system, the Path's own URI otherwise (e.g. in a jar). */
@@ -189,26 +421,31 @@ public class CrmlWorkspace {
     }
 
     /**
-     * The resource for {@code uri}: the one in the resource set, or a new,
-     * unloaded one. Looked up by hand rather than with
-     * {@link ResourceSet#getResource}, which normalizes the URI with EMF's URI
-     * converter; that needs the Eclipse platform, which the web build (TeaVM)
-     * does not have. The workspace makes its URIs itself, so they need no
-     * normalizing.
+     * The resource loaded under {@code uri}, or null if there is none. Looked
+     * up by hand rather than with {@link ResourceSet#getResource}, which
+     * normalizes the URI with EMF's URI converter; that needs the Eclipse
+     * platform, which the web build (TeaVM) does not have. The workspace
+     * makes its URIs itself, so they need no normalizing.
+     *
+     * @throws IllegalStateException if {@code uri} is a resource of another kind
      */
-    private CrmlResource resourceFor(URI uri) {
-        Resource existing = null;
+    public CrmlResource resource(URI uri) {
         for (Resource resource : resourceSet.getResources()) {
             if (uri.equals(resource.getURI())) {
-                existing = resource;
-                break;
+                if (resource instanceof CrmlResource) {
+                    return (CrmlResource) resource;
+                }
+                throw new IllegalStateException(uri + " is already loaded as a " + resource.getClass().getName());
             }
         }
-        if (existing instanceof CrmlResource) {
-            return (CrmlResource) existing;
-        }
+        return null;
+    }
+
+    /** The resource for {@code uri}: the one in the resource set, or a new, unloaded one. */
+    private CrmlResource resourceFor(URI uri) {
+        CrmlResource existing = resource(uri);
         if (existing != null) {
-            throw new IllegalStateException(uri + " is already loaded as a " + existing.getClass().getName());
+            return existing;
         }
         CrmlResource resource = new CrmlResource(uri);
         resourceSet.getResources().add(resource);
@@ -226,430 +463,163 @@ public class CrmlWorkspace {
         return result;
     }
 
+    // ---------------------------------------------------------------------
+    // Resolution
+    // ---------------------------------------------------------------------
+
     /**
-     * Resolves every resource that has a DOM, complete or partial, but is not
-     * resolved yet. Resolved resources are skipped, so a library shared by
-     * several models is resolved once.
+     * Resolves the file {@code uri} and the files it depends on, directly or
+     * through other files, that need it, dependencies first. Nothing else is
+     * resolved, so an editor request costs the document and its
+     * dependencies. The DOMs are built already: resolving binds the
+     * dependencies, links, resolves operator calls, lifts and checks (see
+     * {@link #resolve()}).
+     *
+     * @return the analysis of the file; null if no file is loaded under
+     *         {@code uri}
+     */
+    public Analysis resolve(URI uri) {
+        CrmlResource resource = resource(uri);
+        if (resource == null) {
+            return null;
+        }
+        if (resource.needsResolving()) {
+            Set<CrmlResource> wanted = identitySet(index.dependencies(resource));
+            wanted.add(resource);
+            List<CrmlResource> pending = new ArrayList<>();
+            for (CrmlResource candidate : resources()) {
+                if (wanted.contains(candidate) && candidate.needsResolving()) {
+                    pending.add(candidate);
+                }
+            }
+            install(pipeline.resolve(pending, index));
+        }
+        return resource.getAnalysis();
+    }
+
+    /**
+     * Resolves every loaded file that is not resolved yet, with or without a
+     * DOM. Resolved files are skipped, so a library shared by several models
+     * is resolved once.
      *
      * <ol>
-     * <li>{@link #bind}: the dependencies of every root are bound to the roots
-     *     of their names, before any root is linked;</li>
+     * <li>the dependencies of every root are bound to the roots of their
+     *     names, before any root is linked;</li>
      * <li>the roots are ordered dependencies first, so a model is linked after
      *     the libraries it uses (cycles are cut, load order breaks ties);</li>
-     * <li>per root, in that order: {@link #link}, {@link #operatorParser},
-     *     {@link #resolveOperatorCalls} and {@link #lift}.</li>
+     * <li>per root, in that order: links, operator calls and lifting;</li>
+     * <li>every file is checked: the problems of its dependencies and the
+     *     findings of the CRML rules, unresolved references included. This is
+     *     {@link #validate(CrmlResource)} without EMF's own constraints, which
+     *     the web build cannot run.</li>
      * </ol>
      *
-     * <p>A stage that fails reports its problems as diagnostics of the
-     * resource (no exception), and the next stages still run ("load as much
-     * as possible"). Dependency problems are not reported here but by
-     * {@link #validate(CrmlResource)}.
+     * <p>What each file got is installed as its {@link Analysis}, so it is in
+     * its {@link CrmlResource#getDiagnostics()}. A stage that fails reports
+     * its problems as diagnostics (no exception), and the next stages still
+     * run ("load as much as possible").
+     *
+     * @return the analyses made, dependencies first
      */
-    public void resolve() {
-        List<CrmlResource> bound = new ArrayList<>();
+    public List<Analysis> resolve() {
+        List<CrmlResource> pending = new ArrayList<>();
         for (CrmlResource resource : resources()) {
-            if (resource.needsResolving() && bind(resource) != null) {
-                bound.add(resource);
+            if (resource.needsResolving()) {
+                pending.add(resource);
             }
         }
-        for (CrmlResource resource : dependenciesFirst(bound)) {
-            resolve(resource);
+        List<Analysis> analyses = pipeline.resolve(pending, index);
+        install(analyses);
+        return analyses;
+    }
+
+    private static void install(List<Analysis> analyses) {
+        for (Analysis analysis : analyses) {
+            analysis.resource().install(analysis);
         }
     }
+
+    // ---------------------------------------------------------------------
+    // Validation
+    // ---------------------------------------------------------------------
 
     /**
-     * Stage 0: binds each {@link LibraryDependency} of the root to the root
-     * its name is declared by, if exactly one file declares it and it has a
-     * DOM, even a partial one: a dependent then gets what of it could be
-     * built. Others stay unbound. Reporting problems, a broken dependency
-     * included, is left to validation.
-     *
-     * @return what the stage did; null stops the resolution of {@code resource}
-     */
-    BindResult bind(CrmlResource resource) {
-        Map<LibraryDependency, RootIndex.Lookup.Status> lookups = new LinkedHashMap<>();
-        for (LibraryDependency dependency : dependencies(resource)) {
-            RootIndex.Lookup lookup = index.lookup(dependency.getName());
-            lookups.put(dependency, lookup.status());
-            EObject root = lookup.root();
-            dependency.setLibrary(root instanceof Library ? (Library) root : null);
-        }
-        return new BindResult(lookups, Collections.<CrmlDiagnostic>emptyList());
-    }
-
-    /** The {@link LibraryDependency LibraryDependencies} of the root of {@code resource}. */
-    private static List<LibraryDependency> dependencies(CrmlResource resource) {
-        List<LibraryDependency> result = new ArrayList<>();
-        if (resource.getRoot() instanceof Library) {
-            for (Dependency dependency : ((Library) resource.getRoot()).getSuperlibs()) {
-                if (dependency instanceof LibraryDependency) {
-                    result.add((LibraryDependency) dependency);
-                }
-            }
-        }
-        return result;
-    }
-
-    /**
-     * {@code resources} ordered so that each comes after the resources its
-     * bound dependencies are in: depth first over the dependencies, in load
-     * order; a cycle is cut where it closes.
-     */
-    private static List<CrmlResource> dependenciesFirst(List<CrmlResource> resources) {
-        Set<CrmlResource> wanted = new HashSet<>(resources);
-        Set<CrmlResource> visited = new HashSet<>();
-        List<CrmlResource> ordered = new ArrayList<>();
-        for (CrmlResource resource : resources) {
-            visit(resource, wanted, visited, ordered);
-        }
-        return ordered;
-    }
-
-    private static void visit(CrmlResource resource, Set<CrmlResource> wanted, Set<CrmlResource> visited,
-            List<CrmlResource> ordered) {
-        if (!visited.add(resource)) {
-            return;
-        }
-        for (LibraryDependency dependency : dependencies(resource)) {
-            Library library = dependency.getLibrary();
-            Resource file = library == null ? null : library.eResource();
-            if (file instanceof CrmlResource) {
-                visit((CrmlResource) file, wanted, visited, ordered);
-            }
-        }
-        if (wanted.contains(resource)) {
-            ordered.add(resource);
-        }
-    }
-
-    /**
-     * Runs the stages on one resource. A stage method that returns null stops
-     * here and leaves the resource {@link CrmlResource.State#BUILT built}, so
-     * a subclass in a test can stop after a given stage. A later
-     * {@link #resolve()} then runs all stages again.
-     */
-    private void resolve(CrmlResource resource) {
-        if (link(resource) == null) {
-            return;
-        }
-        MixfixParser parser = null;
-        try {
-            parser = operatorParser(resource);
-        } catch (RuntimeException | StackOverflowError e) {
-            report(resource, CrmlDiagnostic.of(Kind.OPERATOR_CALL, e, resource.location()), new ArrayList<>());
-        }
-        if (resolveOperatorCalls(resource, parser) == null) {
-            return;
-        }
-        if (lift(resource) == null) {
-            return;
-        }
-        resource.markResolved();
-    }
-
-    /**
-     * Stage 1: resolves the references queued while building the DOM. Each
-     * reference left unresolved is an {@link Kind#UNRESOLVED_REFERENCE} error
-     * at the position of the object holding it.
-     *
-     * @return what the stage did; null stops the resolution of {@code resource}
-     */
-    LinkResult link(CrmlResource resource) {
-        List<CrmlDiagnostic> diagnostics = new ArrayList<>();
-        List<UnresolvedLink> unresolved = new ArrayList<>();
-        try {
-            unresolved = resource.getVisitor().link();
-            for (UnresolvedLink link : unresolved) {
-                report(resource, unresolved(resource, link), diagnostics);
-            }
-        } catch (RuntimeException | StackOverflowError e) {
-            report(resource, CrmlDiagnostic.of(Kind.LINKING, e, resource.location()), diagnostics);
-        }
-        return new LinkResult(unresolved, diagnostics);
-    }
-
-    /**
-     * The diagnostic for a reference that was not linked, at the position of
-     * the object holding it: not found, ambiguous (with the candidates), a
-     * self-reference, or not accessible (with the reason).
-     */
-    private static CrmlDiagnostic unresolved(CrmlResource resource, UnresolvedLink link) {
-        Resolution resolution = link.resolution();
-        Status status = resolution == null ? Status.NOT_FOUND : resolution.status();
-        Kind kind;
-        String message;
-        switch (status) {
-            case AMBIGUOUS:
-                kind = Kind.AMBIGUOUS_REFERENCE;
-                message = "Ambiguous reference " + link + ", it can denote: " + candidates(resolution);
-                break;
-            case SELF_REFERENCE:
-                kind = Kind.SELF_REFERENCE;
-                message = "'" + link.id() + "' cannot refer to itself (" + link.host().eClass().getName()
-                    + "." + link.feature().getName() + ")";
-                break;
-            case NOT_ACCESSIBLE:
-                kind = Kind.INACCESSIBLE_REFERENCE;
-                message = "'" + link.id() + "' cannot be used here: " + restricted(resolution);
-                break;
-            default:
-                kind = Kind.UNRESOLVED_REFERENCE;
-                message = "Unresolved reference " + link;
-        }
-        return resource.getVisitor().diagnosticAt(link.host(), kind, message, null);
-    }
-
-    /**
-     * The declarations of a {@link Status#NOT_ACCESSIBLE} resolution, e.g.
-     * "it is the Variable x of M, and of the namespaces around this one,
-     * only constants can be used".
-     */
-    private static String restricted(Resolution resolution) {
-        ScopeEntry first = resolution.candidates().get(0);
-        String in = first.namespace() instanceof NamedEntity ? " of " + ((NamedEntity) first.namespace()).getName() : "";
-        return "it is the " + first.element().eClass().getName() + " " + first.name() + in
-            + ", and " + first.restriction().explanation();
-    }
-
-    /** The candidates of an ambiguous resolution: each with the namespace declaring it and its file name. */
-    private static String candidates(Resolution resolution) {
-        StringBuilder text = new StringBuilder();
-        for (ScopeEntry candidate : resolution.candidates()) {
-            if (text.length() > 0) {
-                text.append(", ");
-            }
-            text.append(candidate.element().eClass().getName()).append(' ').append(candidate.name());
-            Namespace declaring = candidate.element().getNamespace();
-            if (declaring instanceof NamedEntity) {
-                text.append(" of ").append(((NamedEntity) declaring).getName());
-            }
-            Resource file = candidate.element().eResource();
-            if (file instanceof CrmlResource) {
-                text.append(" (").append(CrmlDiagnostic.fileName(((CrmlResource) file).location())).append(')');
-            }
-        }
-        return text.toString();
-    }
-
-    /**
-     * The parser for the operator calls of {@code resource}: today the
-     * operators declared in its root. An exception thrown here is reported as
-     * an {@link Kind#OPERATOR_CALL} error, and calls are then not resolved.
-     */
-    MixfixParser operatorParser(CrmlResource resource) {
-        return resource.getVisitor().operatorParser();
-    }
-
-    /**
-     * Stage 2: replaces each Sequence that spells out a call to an operator
-     * in scope with that call. A call that can be read in several ways is an
-     * {@link Kind#OPERATOR_CALL} error at its position, and stays a Sequence.
-     * A Sequence that names no operator in scope also stays in the DOM, and
-     * is an {@link Kind#OPERATOR_CALL} error at its first element. If the
-     * stage itself fails, only that failure is reported.
-     *
-     * @param parser the parser from {@link #operatorParser}; null resolves nothing
-     * @return what the stage did; null stops the resolution of {@code resource}
-     */
-    CallResult resolveOperatorCalls(CrmlResource resource, MixfixParser parser) {
-        List<CrmlDiagnostic> diagnostics = new ArrayList<>();
-        List<DomModification> replaced = new ArrayList<>();
-        boolean completed = false;
-        try {
-            replaced = resource.getVisitor().resolveOperatorCalls(parser);
-            completed = true;
-        } catch (RuntimeException | StackOverflowError e) {
-            report(resource, CrmlDiagnostic.of(Kind.OPERATOR_CALL, e, resource.location()), diagnostics);
-        }
-        for (CrmlDiagnostic error : resource.getVisitor().takeErrors()) {
-            report(resource, error, diagnostics);
-        }
-        List<Sequence> unresolved = sequences(resource.getRoot());
-        if (completed && parser != null) {
-            for (Sequence call : unresolved) {
-                if (!parser.isAmbiguous(call)) {
-                    report(resource, resource.getVisitor().diagnosticAt(call, Kind.OPERATOR_CALL,
-                        "Unresolved operator call " + MixfixParser.describe(call)
-                        + ": no operator in scope matches it", null), diagnostics);
-                }
-            }
-        }
-        return new CallResult(replaced, unresolved, diagnostics);
-    }
-
-    /**
-     * Stage 3: links each {@code x.element} to the application it lifts.
-     * Needs the calls of stage 2 in the DOM.
-     *
-     * @return what the stage did; null stops the resolution of {@code resource}
-     */
-    LiftResult lift(CrmlResource resource) {
-        List<CrmlDiagnostic> diagnostics = new ArrayList<>();
-        List<Liftable> linked = new ArrayList<>();
-        try {
-            linked = LiftBuilder.linkAll(resource.getRoot());
-        } catch (RuntimeException | StackOverflowError e) {
-            report(resource, CrmlDiagnostic.of(Kind.LIFTING, e, resource.location()), diagnostics);
-        }
-        return new LiftResult(linked, diagnostics);
-    }
-
-    /** Adds {@code diagnostic} to the errors of {@code resource} and to {@code stage}. */
-    private static void report(CrmlResource resource, CrmlDiagnostic diagnostic, List<CrmlDiagnostic> stage) {
-        resource.getErrors().add(diagnostic);
-        stage.add(diagnostic);
-    }
-
-    /** The Sequences below {@code root}: the first element of each, not its continuation. */
-    private static List<Sequence> sequences(EObject root) {
-        List<Sequence> found = new ArrayList<>();
-        if (root == null) {
-            return found;
-        }
-        TreeIterator<EObject> contents = EcoreUtil.getAllContents(root, true);
-        while (contents.hasNext()) {
-            EObject object = contents.next();
-            if (object instanceof Sequence && !(object.eContainer() instanceof Sequence)) {
-                found.add((Sequence) object);
-            }
-        }
-        return found;
-    }
-
-    /**
-     * Validates {@code root}: the errors and warnings collected on its
-     * resource while loading and linking, an error for each problem of its
-     * dependencies (missing, broken, ambiguous, cyclic, a library depending
-     * on a model), then the CRML validation rules. The errors of the
-     * dependencies themselves are not included; they are reported when the
-     * dependency is validated.
+     * Validates {@code root}. For the root of a {@link CrmlResource}, as
+     * {@link #validate(CrmlResource)}; for any other object, the diagnostics
+     * of its resource (if any) and the CRML validation rules, nothing stored.
      */
     public Diagnostic validate(EObject root) {
+        Resource resource = root.eResource();
+        if (resource instanceof CrmlResource && ((CrmlResource) resource).getRoot() == root) {
+            return validate((CrmlResource) resource);
+        }
         BasicDiagnostic result = new BasicDiagnostic(CRMLValidator.DIAGNOSTIC_SOURCE, 0,
             "Validation of " + root, new Object[] { root });
-        Resource resource = root.eResource();
-        if (resource != null) {
-            addAll(result, resource.getErrors(), Diagnostic.ERROR);
-            addAll(result, resource.getWarnings(), Diagnostic.WARNING);
-        }
         if (resource instanceof CrmlResource) {
-            addAll(result, dependencyProblems((CrmlResource) resource), Diagnostic.ERROR);
+            addAll(result, ((CrmlResource) resource).getDiagnostics());
         }
         result.add(CRMLValidator.validate(root));
         return result;
     }
 
     /**
-     * Validates one resource: the errors and warnings collected while loading
-     * and linking it, the problems of its dependencies (as for
-     * {@link #validate(EObject)}), then, if it has a root, the CRML validation
-     * rules. Unlike
-     * {@link #validate(EObject)}, this also works for a file that has no DOM,
-     * e.g. because of syntax errors.
+     * Validates one resource, resolving it first if it needs it, and installs
+     * a new {@link Analysis} in it whose findings replace those of the last
+     * resolution or validation (see {@link CrmlResource#getDiagnostics()}):
+     * <ul>
+     * <li>the problems of its dependencies (missing, broken, ambiguous,
+     *     cyclic, a library depending on a model), read from the header, so
+     *     also for a file that has no DOM. The errors of the dependencies
+     *     themselves are not included; they are reported when the dependency
+     *     is validated;</li>
+     * <li>if it has a root, the CRML validation rules, unresolved references
+     *     included. Each finding is placed where the object it is about was
+     *     built from (see {@link SourcePosition}), or at 0:0 if it has no
+     *     position.</li>
+     * </ul>
+     * Resolution records the same findings, except those of EMF's own
+     * constraints (multiplicities, unresolved proxies, dangling references),
+     * which only this method checks. So it is needed after changing a DOM in
+     * code, or to check those constraints.
+     *
+     * @return everything the resource reports: the diagnostics of loading and
+     *         of the stages, each wrapped with itself as its data, the
+     *         dependency problems likewise, then the result of the rules as
+     *         EMF reports it
      */
     public Diagnostic validate(CrmlResource resource) {
+        if (resource.needsResolving() && resource(resource.getURI()) == resource) {
+            resolve(resource.getURI());
+        }
         BasicDiagnostic result = new BasicDiagnostic(CRMLValidator.DIAGNOSTIC_SOURCE, 0,
             "Validation of " + resource.getURI(), new Object[] { resource });
-        addAll(result, resource.getErrors(), Diagnostic.ERROR);
-        addAll(result, resource.getWarnings(), Diagnostic.WARNING);
-        addAll(result, dependencyProblems(resource), Diagnostic.ERROR);
+        Analysis analysis = resource.getAnalysis();
+        addAll(result, resource.loadingDiagnostics());
+        if (analysis != null) {
+            addAll(result, analysis.reported());
+        }
+        List<CrmlDiagnostic> findings = new ArrayList<>(Pipeline.dependencyProblems(resource, index));
+        addAll(result, findings);
         EObject root = resource.getRoot();
         if (root != null) {
-            result.add(CRMLValidator.validate(root));
+            Diagnostic rules = CRMLValidator.validate(root);
+            result.add(rules);
+            Pipeline.locate(rules, resource, findings);
+        }
+        // Not resolved only if a test pipeline stopped early: then there is no analysis to replace.
+        if (analysis != null) {
+            resource.install(analysis.withFindings(findings));
         }
         return result;
     }
 
-    /**
-     * The problems of the dependencies of {@code resource}, each at the
-     * dependency's name in the header. Read from the headers, so they are
-     * also found for files whose DOM was not built.
-     * <ul>
-     * <li>{@link Kind#MISSING_DEPENDENCY}: no file declares the name;</li>
-     * <li>{@link Kind#BROKEN_DEPENDENCY}: the file declaring it has syntax or
-     *     build errors (they are not repeated here);</li>
-     * <li>{@link Kind#AMBIGUOUS_DEPENDENCY}: several files declare it;</li>
-     * <li>{@link Kind#DEPENDENCY_CYCLE}: the dependency leads back to this root;</li>
-     * <li>{@link Kind#LIBRARY_DEPENDS_ON_MODEL}: a library depends on a model.</li>
-     * </ul>
-     * Listing the same dependency twice is not a problem.
-     */
-    @java.lang.SuppressWarnings("squid:S135")
-    private List<CrmlDiagnostic> dependencyProblems(CrmlResource resource) {
-        List<CrmlDiagnostic> problems = new ArrayList<>();
-        RootHeader header = resource.getHeader();
-        if (header == null) {
-            return problems;
-        }
-        for (RootHeader.DependencyName dependency : header.dependencies()) {
-            RootIndex.Lookup lookup = index.lookup(dependency.name());
-            String name = dependency.name();
-            switch (lookup.status()) {
-                case MISSING:
-                    problems.add(problem(resource, dependency, Kind.MISSING_DEPENDENCY,
-                        "No file declares the dependency " + name));
-                    continue;
-                case BROKEN:
-                    problems.add(problem(resource, dependency, Kind.BROKEN_DEPENDENCY,
-                        "Dependency " + name + " has errors: " + lookup.resources().get(0).location()));
-                    break;
-                case DUPLICATE:
-                    problems.add(problem(resource, dependency, Kind.AMBIGUOUS_DEPENDENCY,
-                        "Dependency " + name + " is declared by several files: " + locations(lookup.resources())));
-                    continue;
-                default:
-                    break;
-            }
-            RootHeader target = lookup.resources().get(0).getHeader();
-            if (!header.isModel() && target != null && target.isModel()) {
-                problems.add(problem(resource, dependency, Kind.LIBRARY_DEPENDS_ON_MODEL,
-                    header.kind() + " " + header.name() + " cannot depend on the model " + name));
-            }
-            if (reaches(name, header.name(), new HashSet<String>())) {
-                problems.add(problem(resource, dependency, Kind.DEPENDENCY_CYCLE,
-                    header.name() + " depends on itself through " + name));
-            }
-        }
-        return problems;
-    }
-
-    /** True if the root named {@code from}, or one it depends on, depends on {@code target}. */
-    private boolean reaches(String from, String target, Set<String> visited) {
-        if (from.equals(target)) {
-            return true;
-        }
-        if (!visited.add(from)) {
-            return false;
-        }
-        RootIndex.Lookup lookup = index.lookup(from);
-        if (lookup.resources().size() != 1 || lookup.resources().get(0).getHeader() == null) {
-            return false;
-        }
-        for (RootHeader.DependencyName dependency : lookup.resources().get(0).getHeader().dependencies()) {
-            if (reaches(dependency.name(), target, visited)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static CrmlDiagnostic problem(CrmlResource resource, RootHeader.DependencyName dependency, Kind kind,
-            String message) {
-        return new CrmlDiagnostic(kind, message, resource.location(), dependency.line(), dependency.column());
-    }
-
-    private static String locations(List<CrmlResource> resources) {
-        StringBuilder text = new StringBuilder();
-        for (CrmlResource resource : resources) {
-            text.append(text.length() == 0 ? "" : ", ").append(resource.location());
-        }
-        return text.toString();
-    }
-
-    private static void addAll(BasicDiagnostic target, List<? extends Resource.Diagnostic> source, int severity) {
-        for (Resource.Diagnostic diagnostic : source) {
-            Throwable cause = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getCause() : null;
+    /** Adds each of {@code source} to {@code target}, wrapped with itself (and its cause, if any) as its data. */
+    private static void addAll(BasicDiagnostic target, List<CrmlDiagnostic> source) {
+        for (CrmlDiagnostic diagnostic : source) {
+            Throwable cause = diagnostic.getCause();
             Object[] data = cause == null ? new Object[] { diagnostic } : new Object[] { diagnostic, cause };
+            int severity = diagnostic.getSeverity() == CrmlDiagnostic.Severity.ERROR ? Diagnostic.ERROR
+                : diagnostic.getSeverity() == CrmlDiagnostic.Severity.WARNING ? Diagnostic.WARNING : Diagnostic.INFO;
             target.add(new BasicDiagnostic(severity, CRMLValidator.DIAGNOSTIC_SOURCE, 0, diagnostic.toString(), data));
         }
     }

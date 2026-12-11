@@ -50,7 +50,9 @@ check on diagnostics (validation results are not EObjects; see [Open questions](
 
 ## The language by example
 
-Each example comes from a case in `testModels/library-loading`.
+Each example comes from a library-loading case: `testModels/library-loading` in
+`:test-resources`, or, for the cases with only error files (such as
+`not_in_scope_without_union`), `languageModels/library-loading` in `:language`.
 
 ```
 # A comment. Blank lines are ignored.
@@ -208,7 +210,7 @@ A step maps every value of the current set and flattens the results into one set
 | Step | Meaning |
 |---|---|
 | `.name`: structural feature | `eGet`. Many-valued: all elements, possibly none. Single-valued: the value. |
-| `.name`: operation | A parameterless `EOperation` (e.g. `keywords`, which is `getKeywords()`), via `eInvoke`. |
+| `.name`: operation | A parameterless `EOperation` (e.g. `signature`, which is `getSignature()`), via `eInvoke`. |
 | `.@root` | `EcoreUtil.getRootContainer`: the top object of the resource, a CRML model or library. |
 | `.@container` | `eContainer()`. |
 | `.@file` | The last segment of the object's resource URI, as a string. |
@@ -329,6 +331,7 @@ flowchart LR
     model[":model<br/>CRMLPackage"]
     subgraph lang[":language tests"]
         llt["LibraryLoadingTest"]
+        lres["languageModels/library-loading/*/expected.constraints<br/>(cases with only error files)"]
     end
     subgraph comp[":compiler tests"]
         ll["LibraryLoading"]
@@ -341,6 +344,7 @@ flowchart LR
     llt --> engine
     llt --> model
     llt --> res
+    llt --> lres
     ll --> engine
     ll --> model
     ll --> modelica

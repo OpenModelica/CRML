@@ -35,18 +35,13 @@ public final class ReferenceResolver {
     }
 
     /**
-     * A resolver for the reference {@code reference}, which records {@code names}.
-     * Its alias file is next to it, with the extension {@code .aliases} instead of {@code .mat}.
+     * A resolver for a reference that records {@code names}, with the aliases
+     * of {@code aliasFile}, if it exists (where it is expected is the
+     * {@link org.openmodelica.crml.testresources.VerificationCase#aliasFile()
+     * alias file} of the case).
      */
-    public static ReferenceResolver of(Path reference, Set<String> names) {
-        return new ReferenceResolver(names, aliasFile(reference));
-    }
-
-    /** Where the alias file of {@code reference} is: {@code X_ref.mat} has {@code X_ref.aliases}. */
-    public static Path aliasFile(Path reference) {
-        String name = reference.getFileName().toString();
-        String base = name.endsWith(".mat") ? name.substring(0, name.length() - ".mat".length()) : name;
-        return reference.resolveSibling(base + ".aliases");
+    public static ReferenceResolver of(Set<String> names, Path aliasFile) {
+        return new ReferenceResolver(names, aliasFile);
     }
 
     /**

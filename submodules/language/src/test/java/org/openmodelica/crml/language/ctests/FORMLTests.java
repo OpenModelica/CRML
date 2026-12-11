@@ -4,16 +4,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.util.CRMLSyntaxResultsWrapper;
 import org.openmodelica.crml.language.util.Parser;
+import org.openmodelica.crml.language.util.TestSetArguments;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
-import org.openmodelica.crml.util.SafeResource;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.params.ParameterizedTest;
 
@@ -21,9 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 public class FORMLTests extends ReportedTest {
 
     static List<Arguments> fileNameSource() {
-        List<Arguments> tests = new ArrayList<>();
-        tests.addAll(ReportedTest.fileNameSourceHelper2(SafeResource.get("testResourcesRoot").getParent().resolve("testModels").resolve("libraries").resolve("FORML_test")));
-        tests.add(Arguments.of(SafeResource.get("testResourcesRoot").getParent().resolve("testModels").resolve("libraries").resolve("FORM-L.crml"), ModelExpectation.CORRECT, false));
+        List<Arguments> tests = TestSetArguments.of(TestSet.FORML_TEST);
+        tests.add(TestSetArguments.of(TestSet.LIBRARIES.model("FORM-L.crml")));
         return tests;
     }
     

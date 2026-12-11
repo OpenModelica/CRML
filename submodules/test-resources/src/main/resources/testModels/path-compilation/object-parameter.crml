@@ -1,0 +1,12 @@
+// -------------------------------------------------------------------------
+// An operator on objects: not translated yet (CustomOperator.ObjectParameter),
+// for the operator and for its calls
+// -------------------------------------------------------------------------
+
+model ObjectParameter is {
+    class Pump is { Real temp is external; };
+    class CoolingSystem is { Pump main; };
+    Operator [ Boolean ] 'hot' Pump p = p.temp > 80;
+    CoolingSystem sys is new CoolingSystem;
+    Boolean c is 'hot' sys.main;
+};

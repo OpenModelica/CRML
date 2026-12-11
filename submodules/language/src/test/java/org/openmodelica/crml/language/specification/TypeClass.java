@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.util.CRMLSyntaxResultsWrapper;
 import org.openmodelica.crml.language.util.Parser;
 import org.openmodelica.crml.language.util.SpecsRoot;
+import org.openmodelica.crml.language.util.TestSetArguments;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 import org.junit.jupiter.api.Assumptions;
@@ -16,7 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 
 public class TypeClass extends ReportedTest {
     static List<Arguments> fileNameSource() {
-        return ReportedTest.fileNameSourceHelper2(SpecsRoot.RESOURCES.resolve("class"));
+        return TestSetArguments.of(SpecsRoot.set("class"));
     }
 
     @ParameterizedTest

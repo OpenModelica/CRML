@@ -2,23 +2,22 @@ package org.openmodelica.crml.language.workspace;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.openmodelica.crml.language.dom.DomModification;
 import org.openmodelica.crml.language.dom.UnresolvedLink;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
+import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Liftable;
 import org.openmodelica.crml.model.metamodel.Sequence;
 
 /**
  * What one stage of {@link CrmlWorkspace#resolve()} did to one resource.
  *
- * <p>The diagnostics of a stage are also added to the resource's errors; the
- * copy here tells which stage reported them. The results are read-only and are
- * only created by the workspace. They exist so that tests (through a subclass
- * of the workspace in this package) can look at each stage.
+ * <p>The diagnostics of a stage are also in the resource's
+ * {@link Analysis} and errors; the copy here tells which stage reported them.
+ * The results are read-only and are only created by the pipeline. They exist
+ * so that tests (through a pipeline of their own in this package) can look at
+ * each stage.
  */
 public abstract class StageResult {
     private final List<CrmlDiagnostic> diagnostics;
@@ -30,20 +29,44 @@ public abstract class StageResult {
     /** The diagnostics this stage reported. */
     public List<CrmlDiagnostic> diagnostics() { return diagnostics; }
 
-    /** Binding: each dependency of the root and what looking up its name gave. */
+    /** Binding: each dependency name of the root and what looking it up gave. */
     public static final class BindResult extends StageResult {
-        private final Map<LibraryDependency, RootIndex.Lookup.Status> lookups;
+        private final List<Binding> dependencies;
 
-        BindResult(Map<LibraryDependency, RootIndex.Lookup.Status> lookups, List<CrmlDiagnostic> diagnostics) {
+        BindResult(List<Binding> dependencies, List<CrmlDiagnostic> diagnostics) {
             super(diagnostics);
-            this.lookups = Collections.unmodifiableMap(new LinkedHashMap<>(lookups));
+            this.dependencies = Collections.unmodifiableList(new ArrayList<>(dependencies));
         }
 
         /** The dependencies of the root, in the order they are written. */
-        public List<LibraryDependency> dependencies() { return new ArrayList<>(lookups.keySet()); }
+        public List<Binding> dependencies() { return dependencies; }
+    }
 
-        /** What looking up the name of {@code dependency} gave; bound only if {@link RootIndex.Lookup.Status#FOUND}. */
-        public RootIndex.Lookup.Status status(LibraryDependency dependency) { return lookups.get(dependency); }
+    /** One dependency name of a root, looked up when the dependencies are bound. */
+    public static final class Binding {
+        private final String name;
+        private final RootIndex.Lookup.Status status;
+        private final Library library;
+
+        Binding(String name, RootIndex.Lookup.Status status, Library library) {
+            this.name = name;
+            this.status = status;
+            this.library = library;
+        }
+
+        /** The name as written. */
+        public String name() { return name; }
+
+        /** What looking up the name gave. */
+        public RootIndex.Lookup.Status status() { return status; }
+
+        /** The root added to {@code superlibs} for the name; null if none was. */
+        public Library library() { return library; }
+
+        @Override
+        public String toString() {
+            return name + " " + status;
+        }
     }
 
     /** Linking: the references that stayed unresolved. */
