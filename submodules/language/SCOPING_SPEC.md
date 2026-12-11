@@ -404,17 +404,19 @@ use it.
   their *declared* name, which is only known once a file is parsed, not by
   their file name.
 - `load(Path)` loads one file (once: loading it again gives the same
-  resource). `load(URI, String)` and `load(String)` load text, e.g. an editor
-  buffer; loading the same URI again replaces the resource
-  (`reload(URI, String)`). Every load invalidates the files that depend on
-  the loaded one: they are rebuilt and resolved again, and references into
+  resource). `put(URI, String)` loads text, e.g. an editor buffer, replacing
+  what the URI had; `load(URI, String)` and `load(String)` go through it.
+  Putting the text a file already has does nothing. Every other change, and
+  `remove(URI)`, invalidates the linked files that depend on the file: they
+  are rebuilt from their parse trees and resolved again, and references into
   them held outside them are cleared. See `RELINKING.md`.
 - Loading parses the file, reads its `RootHeader` from the parse tree (kind,
   name, dependency names with their positions) and builds the DOM, without
   linking. A file with syntax errors is loaded too, with a partial DOM.
-- `RootIndex` maps declared names to resources. It is built from the headers,
-  so a file with syntax errors is indexed as well, and is attached to the
-  resource set as an adapter (`RootIndex.of(EObject)`). `lookup(name)` gives
+- `RootIndex` maps declared names to resources, and keeps the dependency
+  edges (file → names it depends on) that invalidation and `resolve(URI)`
+  follow. It is built from the headers, so a file with syntax errors is
+  indexed as well. Only the workspace adds and removes files. `lookup(name)` gives
   `FOUND` (one file, DOM complete), `BROKEN` (one file with syntax or build
   errors; `root()` gives its partial DOM, if any), `MISSING` or `DUPLICATE`.
 
@@ -427,19 +429,21 @@ attribute for a dependency: `superlibs` is a plain reference to the roots,
 left empty by the build. The dependency diagnostics are positioned from the
 file header (`RootHeader`), not from the DOM.
 
-### 6.3 Stages (`CrmlWorkspace.resolve()`)
+### 6.3 Stages (`CrmlWorkspace.resolve()`, `resolve(URI)`)
 
 | Stage | Does |
 |---|---|
 | BUILD | Parse and build every file (at load time). |
-| BIND | For every resource not resolved yet, before any is linked: the root's `superlibs` is set to `RootIndex.lookup(name).root()` of each of its dependency names, in order, when that is a `Library`; a root named twice is added once. This includes the partial DOM of a `BROKEN` file, so a dependent gets what of it could be built. A name that is missing or declared by several files is left out. A root built in code (no source map) keeps its `superlibs`. Binding reports nothing; validation does (6.4). |
+| BIND | For every resource not resolved yet (with `resolve(URI)`: the file and the files it depends on), before any is linked: the root's `superlibs` is set to `RootIndex.lookup(name).root()` of each of its dependency names, in order, when that is a `Library`; a root named twice is added once. This includes the partial DOM of a `BROKEN` file, so a dependent gets what of it could be built. A name that is missing or declared by several files is left out. A root built in code (no source map) keeps its `superlibs`. Binding reports nothing; validation does (6.4). |
 | ORDER | The bound roots are ordered dependencies first: depth first over the bound dependencies, each root after the ones it depends on, a cycle cut where it closes, load order breaking ties. |
 | LINK, OPERATOR_CALLS, LIFT | Per resource, in that order. Libraries are therefore linked before the models that use them. |
-| CHECK | After all of them, for each resource of the run: the dependency problems (6.4) and the findings of the CRML rules, unresolved references included (section 4), are recorded in `CrmlResource.getDiagnostics()`, each at its position (0:0 if it has none). This is `CrmlWorkspace.validate` without EMF's own constraints, run by `RuleRunner` so that the web build (TeaVM) can run it too. |
+| CHECK | After all of them, for each resource resolved, with or without a DOM: the dependency problems (6.4) and the findings of the CRML rules, unresolved references included (section 4), each at its position (0:0 if it has none). With what the stages reported, they make the resource's `Analysis`, which the workspace installs: they are then in `CrmlResource.getDiagnostics()`. This is `CrmlWorkspace.validate` without EMF's own constraints, run by `RuleRunner` so that the web build (TeaVM) can run it too. |
 
-A stage that fails reports its problems as diagnostics of the resource
-(also in `getErrors()`) and the next stages still run. A resolved resource is skipped by later calls of
-`resolve()`. In tests, `InspectingWorkspace` can stop after a given stage
+The stages run in a package-private `Pipeline`, which keeps no state between
+calls. A stage that fails reports its problems as diagnostics of the
+resource's analysis (also in `getErrors()`) and the next stages still run. A
+resolved resource is skipped by later calls of `resolve()`. In tests, an
+`InspectingPipeline` (given to the workspace by `InspectingWorkspace`) can stop after a given stage
 (`BUILD`, `BIND`, `LINK`, `OPERATOR_CALLS`, `LIFT`) and records a
 `StageResult` per stage, e.g. a `BindResult` with each dependency and its
 lookup status.

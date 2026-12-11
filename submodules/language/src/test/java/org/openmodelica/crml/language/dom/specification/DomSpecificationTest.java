@@ -11,7 +11,7 @@ import org.openmodelica.crml.language.util.DOMWrapper;
 import org.openmodelica.crml.language.util.DiagnosticsWrapper;
 import org.openmodelica.crml.language.util.DomRun;
 import org.openmodelica.crml.language.util.ValidationWrapper;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 

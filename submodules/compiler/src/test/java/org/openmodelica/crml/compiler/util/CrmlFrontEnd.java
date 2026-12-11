@@ -72,7 +72,7 @@ public final class CrmlFrontEnd {
         List<CrmlResource> libraries = workspace.resources();
         libraries.remove(resource);
         List<String> syntaxErrors = new ArrayList<>();
-        if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
+        if (resource.getParsed() != null && resource.getParsed().syntax().hasErrors()) {
             for (Resource.Diagnostic syntaxError : resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR)) {
                 syntaxErrors.add(CrmlDiagnostic.format(syntaxError, LocationStyle.NONE));
             }

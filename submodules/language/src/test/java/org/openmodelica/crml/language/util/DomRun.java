@@ -10,8 +10,9 @@ import org.eclipse.emf.ecore.resource.Resource;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.LocationStyle;
 import org.openmodelica.crml.language.workspace.CrmlResource;
+import org.openmodelica.crml.language.workspace.InspectingPipeline;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
@@ -53,7 +54,7 @@ public final class DomRun {
     public CrmlResource resource() { return resource; }
 
     /** What each stage did. */
-    public InspectingWorkspace.Trace trace() { return workspace.trace(resource); }
+    public InspectingPipeline.Trace trace() { return workspace.trace(resource); }
 
     /** The parse result. */
     public Parser.ParserResult parsed() { return resource.getParsed(); }

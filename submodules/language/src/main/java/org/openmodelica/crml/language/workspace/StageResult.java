@@ -13,10 +13,11 @@ import org.openmodelica.crml.model.metamodel.Sequence;
 /**
  * What one stage of {@link CrmlWorkspace#resolve()} did to one resource.
  *
- * <p>The diagnostics of a stage are also added to the resource's errors; the
- * copy here tells which stage reported them. The results are read-only and are
- * only created by the workspace. They exist so that tests (through a subclass
- * of the workspace in this package) can look at each stage.
+ * <p>The diagnostics of a stage are also in the resource's
+ * {@link Analysis} and errors; the copy here tells which stage reported them.
+ * The results are read-only and are only created by the pipeline. They exist
+ * so that tests (through a pipeline of their own in this package) can look at
+ * each stage.
  */
 public abstract class StageResult {
     private final List<CrmlDiagnostic> diagnostics;
@@ -41,7 +42,7 @@ public abstract class StageResult {
         public List<Binding> dependencies() { return dependencies; }
     }
 
-    /** One dependency name of a root, looked up by {@link CrmlWorkspace#bind}. */
+    /** One dependency name of a root, looked up when the dependencies are bound. */
     public static final class Binding {
         private final String name;
         private final RootIndex.Lookup.Status status;

@@ -15,7 +15,7 @@ import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.util.DomRun;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 import org.openmodelica.crml.model.metamodel.BinaryOperator;
 import org.openmodelica.crml.model.metamodel.BuiltinBinaryOperatorKind;
 import org.openmodelica.crml.model.metamodel.BuiltinUnaryOperatorKind;

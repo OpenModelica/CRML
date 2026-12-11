@@ -20,7 +20,7 @@ import org.eclipse.emf.ecore.EObject;
 import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.opcall.MixfixParser;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.testresources.TestResourcesRoot;
@@ -45,14 +45,17 @@ public class CrmlWorkspaceTest {
     void resolvesAllStages() {
         InspectingWorkspace ws = new InspectingWorkspace();
         CrmlResource r = ws.load(CALL);
-        assertEquals(CrmlResource.State.BUILT, r.getState());
+        assertTrue(r.needsResolving());
+        assertNull(r.getAnalysis());
         assertTrue(r.getRoot() instanceof Model);
 
         ws.resolve();
 
-        assertEquals(CrmlResource.State.RESOLVED, r.getState());
+        assertFalse(r.needsResolving());
+        assertNotNull(r.getAnalysis());
+        assertTrue(r.isComplete());
         assertTrue(r.getDiagnostics(Severity.ERROR).isEmpty(), () -> "errors: " + r.getDiagnostics(Severity.ERROR));
-        InspectingWorkspace.Trace trace = ws.trace(r);
+        InspectingPipeline.Trace trace = ws.trace(r);
         assertTrue(trace.link.unresolved().isEmpty());
         assertNotNull(trace.parser);
         assertEquals(1, trace.calls.replaced().size());
@@ -68,7 +71,8 @@ public class CrmlWorkspaceTest {
 
         ws.resolve();
 
-        assertEquals(CrmlResource.State.BUILT, r.getState(), "a cut-off resource stays built");
+        assertNull(r.getAnalysis(), "a cut-off resource is not resolved");
+        assertTrue(r.needsResolving());
         assertNotNull(ws.trace(r).link);
         assertNull(ws.trace(r).parser);
         assertNull(ws.trace(r).calls);
@@ -81,7 +85,7 @@ public class CrmlWorkspaceTest {
 
         ws.resolve();
 
-        assertEquals(CrmlResource.State.BUILT, r.getState());
+        assertNull(r.getAnalysis());
         assertNull(ws.trace(r).link);
     }
 
@@ -181,7 +185,7 @@ public class CrmlWorkspaceTest {
     @Test
     void stageExceptionKeepsItsCause() {
         IllegalStateException thrown = new IllegalStateException("thrown by the stage");
-        InspectingWorkspace ws = new InspectingWorkspace() {
+        InspectingWorkspace ws = new InspectingWorkspace(Collections.<Path>emptyList(), new InspectingPipeline() {
             @Override
             MixfixParser operatorParser(CrmlResource resource) {
                 return new MixfixParser((Model) resource.getRoot(), resource.getVisitor()) {
@@ -191,7 +195,7 @@ public class CrmlWorkspaceTest {
                     }
                 };
             }
-        };
+        });
         CrmlResource r = ws.load(CALL);
 
         ws.resolve();
@@ -225,7 +229,8 @@ public class CrmlWorkspaceTest {
         CrmlWorkspace ws = new CrmlWorkspace();
         CrmlResource r = ws.load(URI.createURI("inline:/P.crml"), "\n  package P is {\n};");
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, r.getState(), () -> "errors: " + r.getDiagnostics(Severity.ERROR));
+        assertFalse(r.getParsed().syntax().hasErrors(), () -> "errors: " + r.getDiagnostics(Severity.ERROR));
+        assertFalse(r.isComplete());
         assertNull(r.getRoot());
         assertEquals("[DOM_BUILD]", kinds(r));
         CrmlDiagnostic error = (CrmlDiagnostic) r.getDiagnostics(Severity.ERROR).get(0);
@@ -242,7 +247,7 @@ public class CrmlWorkspaceTest {
 
         ws.resolve();
 
-        assertEquals(CrmlResource.State.SYNTAX_ERRORS, r.getState());
+        assertTrue(r.getParsed().syntax().hasErrors());
         assertFalse(r.isComplete());
         Model m = (Model) r.getRoot();
         assertEquals("M", m.getName());
@@ -261,7 +266,7 @@ public class CrmlWorkspaceTest {
         CrmlResource second = ws.load(URI.createURI("inline:/M.crml"), CALL);
 
         assertSame(first, second);
-        assertEquals(CrmlResource.State.BUILT, second.getState());
+        assertTrue(second.isComplete());
         assertTrue(second.getDiagnostics(Severity.ERROR).isEmpty());
         assertEquals(1, ws.resources().size());
         assertEquals(RootIndex.Lookup.Status.FOUND, ws.getIndex().lookup("M").status());
@@ -290,7 +295,7 @@ public class CrmlWorkspaceTest {
 
         ws.resolve();
 
-        assertEquals(CrmlResource.State.SYNTAX_ERRORS, library.getState());
+        assertTrue(library.getParsed().syntax().hasErrors());
         assertTrue(model.getErrors().stream().noneMatch(d -> ((CrmlDiagnostic) d).getKind() == Kind.BROKEN_DEPENDENCY),
             "a broken dependency is a validation error, not a load error");
         assertEquals(1, model.getDiagnostics(Severity.ERROR).stream()
@@ -331,7 +336,7 @@ public class CrmlWorkspaceTest {
         assertEquals(Collections.singletonList(logic.getRoot()), ((Library) model.getRoot()).getSuperlibs(),
             "the missing one is left out");
         assertNull(ws.trace(model).link, "cut after BIND");
-        assertEquals(CrmlResource.State.BUILT, model.getState());
+        assertNull(model.getAnalysis(), "not resolved");
     }
 
     @Test

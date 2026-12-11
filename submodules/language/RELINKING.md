@@ -2,7 +2,8 @@
 
 This document is for contributors and maintainers of the `:language` module.
 It describes how the workspace keeps references between files correct when a
-file is loaded again or a DOM is changed, and why it is designed this way.
+file is changed, added or removed, or a DOM is changed in code, and why it is
+designed this way.
 Scoping itself is described in [SCOPING_SPEC.md](SCOPING_SPEC.md), operator
 calls in [MIXFIX_PARSER.md](MIXFIX_PARSER.md).
 
@@ -42,7 +43,8 @@ text *and* of the files it depends on: relinking a reference is not enough,
 they have to be built again when a dependency changes.
 
 The workspace therefore never lets a reference into old content survive, not
-even as a proxy, and rebuilds what depends on a changed file from its source.
+even as a proxy, and rebuilds what depends on a changed file from its parse
+tree: **rebuild what a change affects; never repair it in place.**
 
 ## 2. Design decisions
 
@@ -50,11 +52,11 @@ even as a proxy, and rebuilds what depends on a changed file from its source.
 |---|---|
 | **Names live only in the source map.** A reference in the metamodel is set or unset; the name written in the source is recorded in the file's `SourceMap`, never in an attribute. | One source of truth: an attribute next to a reference can disagree with it. A DOM built in code has no text, so it should not have to maintain names that mean nothing to it. Diagnostics and tools read names from the map. |
 | **Dependencies are plain references.** `Library.superlibs` refers to the libraries and models a root is a union with; there is no dependency object. | A dependency object would only carry a name and one reference, and the name is in the source map. |
-| **Dependent text files are unlinked in place, then resolved again.** Unlinking undoes what resolving derived from other files: declarations keep their identity, expressions are built again from the source, references are queued to be linked again by name. A file that cannot be unlinked is rebuilt from its parse tree. | References to declarations, from other files or from models built in code, stay valid. Expressions must be rebuilt anyway (section 1), and nothing outside an expression refers into it. The name says what happens: the file goes back to its built state, nothing in it is fixed. |
+| **Dependent text files are rebuilt, then resolved again.** A dependent is built again from the parse tree it keeps (`CrmlResource.rebuild()`), without reading or parsing its text again: all its objects are new. | Expressions must be built again anyway (section 1). References between text files only point from a file to its dependencies (section 5), so rebuilding the changed file and its transitive dependents leaves no reference between text files pointing at old objects. One path, shared with loading, replaces the code that put a dependent back into its built state in place. The price: references to a dependent's declarations from models built in code are cleared (next row), where unlinking kept them. |
 | **References from outside are removed.** When objects of a text file go away, references to them held by anything else are removed, as `EcoreUtil.delete` does. Re-establishing them is the caller's responsibility. | A model built in code has no names to relink by. Its owner knows the text model changed and can decide what to refer to. |
 | **Only CRML's own references are removed.** They are found by object identity, and no proxy is resolved. | Another tool's proxies into its own files are not CRML's to manage. |
 | **Linking is eager, not derived.** References are set by the LINK stage, not computed on read by derived features or resolved lazily from proxies. | A scope walk on every read is too costly; a derived feature cannot express "ambiguous"; lazy proxies never return null and resolve inside getters. |
-| **Every problem of a file is in one place, `CrmlResource.getDiagnostics()`.** Loading and the stages report there (and to EMF's `getErrors()`), validation records its findings there, each at its position in the text or at 0:0. | Readers (command line, web build, editor, tests) look in one list, and nothing is reported twice. |
+| **Every problem of a file is in one place, `CrmlResource.getDiagnostics()`.** It lists what loading reported, then the diagnostics of the file's `Analysis`: what the stages reported and what checking found, each at its position in the text or at 0:0. Each resolution or validation installs a new `Analysis`, replaced whole. | Readers (command line, web build, editor, tests) look in one list, and nothing is reported twice. One owner for a file's resolution state: a file is resolved while it has an analysis. |
 | **References are checked by validation, not by the LINK stage.** The rule `ReferenceNames` reports unresolved, ambiguous, self- and inaccessible references, and references that no longer match their names. `resolve()` ends by running the CRML rules on what it resolved. | The DOM and the source map have everything needed: the name, where it is written and how it is looked up. One rule then covers both a reference that never resolved and one that a change in code made wrong, with the same lookup. Running it at the end of `resolve()` keeps a resolved file's diagnostics complete. |
 | **Loading problems and stage failures stay where they are reported.** Syntax and build errors, operator-call errors and exceptions of a stage are reported when they happen. | They are about the text or about a failure of the tool, not about the DOM: a dropped construct or a crash leaves nothing in the DOM for a rule to find. |
 | **Unit aliases are out of scope.** `UnitCast.alias` and `Variable.externalAlias` keep their own handling. | They are experimental. |
@@ -136,7 +138,6 @@ in source order.
 | `map.links(host)` | every `SourceMap.Link` (feature, name, options) of `host`, in order |
 | `map.name(host, feature)`, `map.names(host, feature)` | the name(s) of one reference |
 | `SourceMap.nameOf(host, feature)` | the same, from the map of `host`'s resource; null for a DOM built in code |
-| `map.linkHosts()` | the objects with names recorded |
 
 ## 4. Dependencies
 
@@ -157,101 +158,104 @@ flowchart LR
 - Name resolution inherits from `superlibs`
   (`NamespaceSupport.baseNamespaces(Namespace)`).
 
-## 5. Reloading a file
+## 5. Changing, adding and removing a file
 
-`CrmlWorkspace.reload(URI, String)` loads new content for a URI and returns an
-`Invalidation`; `load(URI, String)` and `load(String)` go through it.
-`load(Path)` of a new file invalidates the dependents of the name it declares.
+`CrmlWorkspace.put(URI, String)` makes a text the content of a file and
+returns an `Invalidation`; `load(URI, String)` and `load(String)` go through
+it, and `load(Path)` reads a file once and does the same. If the text equals
+the one the file was loaded from (`CrmlResource.getText()`), `put` does
+nothing and returns `changed() == false`: an editor can put a document before
+each request at no cost. `CrmlWorkspace.remove(URI)` takes a file away.
 
 ```mermaid
 sequenceDiagram
     participant C as Caller
     participant W as CrmlWorkspace
+    participant I as RootIndex
     participant L as L.crml (changed)
     participant D as Dependents (A, M)
     participant O as Other resources (code models, tools)
-    C->>W: reload(L, text)
-    W->>W: dependents of L's old name, transitively, from the headers
-    W->>O: remove references into L and into the expressions of A, M (by identity, nothing resolved)
-    W->>L: unload
-    W->>D: unlink (or rebuild)
-    W->>L: load text
-    W->>W: same for dependents of L's new name, if it changed
-    W-->>C: Invalidation(resource, unlinked, rebuilt, cleared)
-    C->>W: resolve()
+    C->>W: put(L, text)
+    alt text equals L.getText()
+        W-->>C: Invalidation(L, not changed)
+    else changed
+        W->>I: dependents of L's old name, transitively
+        W->>O: remove references into L, A, M (by identity, nothing resolved)
+        W->>L: unload, load text
+        W->>D: rebuild() from the kept parse tree
+        W->>I: same for dependents of L's new name, if it changed
+        W-->>C: Invalidation(L, changed, invalidated, cleared)
+    end
+    C->>W: resolve(M), or resolve()
     W->>L: bind, link, operator calls, lift
-    W->>D: bind, link, operator calls, lift (dependencies first)
+    W->>D: bind, link, operator calls, lift (dependencies first), then check all
 ```
 
-What survives a reload of `L`:
+What survives a change of `L`:
 
 ```mermaid
 flowchart RL
-    L["L.crml<br/>reloaded: all objects new"]
-    A["A.crml: library A is L union<br/>unlinked"]
-    M["M.crml: model M is A union<br/>unlinked: declarations kept"]
-    code["code model: VariableReference to M.x<br/>kept (x is the same object)"]
-    code2["code model: reference to an object of L<br/>cleared, reported"]
+    L["L.crml<br/>loaded again: all objects new"]
+    A["A.crml: library A is L union<br/>rebuilt: all objects new"]
+    M["M.crml: model M is A union<br/>rebuilt: all objects new"]
+    code["code model: reference to an object of L or M<br/>cleared, reported"]
     foreign["tool proxy: other:/o.xmi#//x<br/>left alone"]
     A -- depends on --> L
     M -- depends on --> A
     code -- refers to --> M
-    code2 -- refers to --> L
     code -. holds .-> foreign
 ```
 
 - **The affected set is closed.** References between files only follow
   dependency edges (SCOPING_SPEC section 3.3), so the transitive dependents
   are everything that can refer into the file.
-- **Dependents are found from the headers**, so files with syntax errors and
-  names that never bound (missing, ambiguous) count. Both the old and the new
-  declared name of the file count.
-- **Only linked files are invalidated** (resolved, or with a dependency bound),
-  so loading a library path before the first `resolve()` costs nothing.
-- **References are removed before anything is unloaded or replaced**, while
+- **Dependents are found from the headers**, through the dependency edges the
+  `RootIndex` keeps (file → the names it depends on), so files with syntax
+  errors and names that never bound (missing, ambiguous) count. Both the old
+  and the new declared name of the file count. The cost is that of the
+  affected set, not of the number of files.
+- **Only linked files are invalidated** (resolved, linked, or with a
+  dependency bound), so loading a library path before the first `resolve()`
+  costs nothing. A file without a DOM counts once it is resolved, so that the
+  problems of its dependencies are computed again.
+- **References are removed before anything is unloaded or rebuilt**, while
   their targets are still real objects, so no proxy is ever resolved.
-- **`Invalidation`** reports the reloaded resource, the dependents that were
-  `unlinked()` and `rebuilt()`, and the references from outside that were
-  `cleared()`.
+- **`Invalidation`** reports the changed resource, whether anything was done
+  (`changed()`), the dependents that were `invalidated()` (rebuilt), and the
+  references from outside that were `cleared()`.
+- **Removing a file** clears the references into it and its linked
+  dependents, unloads it, takes it out of the resource set and rebuilds the
+  dependents: resolving them again reports `MISSING_DEPENDENCY`.
+- **Putting the same text does not reset a DOM changed in code**: the text
+  did not change. Remove the file first.
 
-## 6. Unlinking a dependent
+## 6. Resolving on demand
 
-```mermaid
-flowchart TD
-    start["dependent of a reloaded file"] --> can{"canUnlink():<br/>every top-level value<br/>can be built again?"}
-    can -- yes --> clearV["clear outside references<br/>into its expressions"]
-    clearV --> relink["declarations: unset each reference<br/>recorded in the source map,<br/>queue it again by name"]
-    relink --> rebuildV["each top-level value:<br/>DOMVisitor.rebuild, replace,<br/>forget the old one"]
-    rebuildV --> drop["drop the diagnostics of the stages<br/>and of validation;<br/>keep SYNTAX, DOM_BUILD"]
-    drop --> resolve["resolve(): bind, link,<br/>operator calls, lift, check"]
-    can -- no --> clearAll["clear outside references<br/>into the whole file"]
-    clearAll --> rebuildF["rebuild(): unload, build again<br/>from the kept parse tree"]
-    rebuildF --> resolve
-    rebuildV -. "throws" .-> clearAll
-```
+`CrmlWorkspace.resolve(URI)` resolves one file and the files it depends on
+that need it (`RootIndex.dependencies`), dependencies first, and returns its
+`Analysis`; `resolve()` resolves every file that needs it and returns the
+analyses it made. Both hand the files to a package-private `Pipeline`, which
+runs the stages and keeps no state between calls:
 
-- **Top-level values** are the values inside no other value: variable
-  definitions, operator and template bodies, type parameter values. Nothing
-  outside a value refers into it (the only references into values,
-  `Liftable.lifts` and `ScatteredValue.method`, stay within one expression),
-  so replacing them breaks no reference inside the file.
-- **`DOMVisitor.rebuild(value)`** builds a value again from its node. A
-  variable in constructor form (`T o (x = e)`) has a value made from the type
-  and the arguments, with no node of its own; it is rebuilt from the
-  arguments of its `var_def`.
-- **Unlinking only undoes.** The normal `resolve()` stages link, resolve
-  operator calls, lift and check the unlinked file, with a `DOMVisitor` made
-  for the existing root (`new DOMVisitor(map, root)`). Lifting and unit
-  aliases are linked again over the whole root, which is idempotent. Reusing
-  the stages means an unlinked file is resolved by the same code as a fresh
-  one.
-- **The dependencies are not relinked by unlinking**; BIND sets them again.
+1. **bind** the dependencies of every file to the roots of their names;
+2. order the files dependencies first (cycles cut, load order breaks ties);
+3. per file: **link**, **operator calls**, **lift**, on the DOM in place;
+4. after all of them, since a rule may look into the files a file depends
+   on: **check** each, i.e. the problems of its dependencies and the CRML
+   rules.
+
+The workspace installs each resulting `Analysis` in its file. A file without
+a DOM is only checked. The DOMs are built already, so nothing is parsed
+again. A test can give the workspace a pipeline of its own
+(`InspectingPipeline`) to look at each stage or stop after one; a file whose
+stages were stopped gets no analysis and still needs resolving.
 
 ## 7. Checking references: `ReferenceNames`
 
 The rule `validation/rules/ReferenceNames` (in
 `CRMLValidator.defaultRules()`) checks every reference that has a name in the
-source map, in a file that is linked (`CrmlResource.isLinked()`). It looks the
+source map, in a file that is linked (`CrmlResource.isLinked()`: the link
+stage ran since the file was loaded or rebuilt). It looks the
 name up again where the reference is, with `ScopeResolver.resolve` (the
 linker's lookup, without setting anything), and compares the result with what
 the reference is set to.
@@ -313,15 +317,16 @@ Set it per run with the validation context key `ReferenceNames.RENAMES`
   validation (`CrmlWorkspace.validate`);
 - operator calls and unit aliases: no name in the source map;
 - objects built in code: no names;
-- a file that is not linked (built only, or unlinked): there is nothing to
-  compare yet.
+- a file that is not linked (built or rebuilt, not resolved yet): there is
+  nothing to compare yet.
 
 ## 8. Where problems are reported
 
 Every problem of a file ends up in `CrmlResource.getDiagnostics()`, as a
 `CrmlDiagnostic` with a kind, a severity and a position (from the source map,
-or 0:0 if the object has none). Each is reported once, by the part that can
-see it:
+or 0:0 if the object has none): first what loading reported, then the
+diagnostics of the file's `Analysis`. Each is reported once, by the part that
+can see it:
 
 | Problem | Reported by | Also in `getErrors()` |
 |---|---|---|
@@ -333,32 +338,40 @@ see it:
 | dependencies (`*_DEPENDENCY`, `DEPENDENCY_CYCLE`, `LIBRARY_DEPENDS_ON_MODEL`) | validation, from the file header | no |
 | the other CRML rules and EMF's own constraints (`VALIDATION`) | validation | no |
 
-`resolve()` ends with the validation of what it resolved, so after it the
+Resolving ends with the validation of what it resolved, so after it the
 list is complete. It runs the CRML rules with `RuleRunner`, which walks the
 DOM itself: EMF's `Diagnostician` and EMF's own constraints read their
 messages from resource bundles, which the web build (TeaVM) cannot load. An
-explicit `CrmlWorkspace.validate(resource)` runs the full EMF validation, so
-it adds EMF's constraints (multiplicities, unresolved proxies, dangling
-references), and replaces the findings recorded before. Call it after
-changing a DOM in code. Unlinking or reloading a file drops its findings
-with the stage diagnostics.
+explicit `CrmlWorkspace.validate(resource)` resolves the file if it needs it,
+then runs the full EMF validation, so it adds EMF's constraints
+(multiplicities, unresolved proxies, dangling references), and installs a new
+`Analysis` whose findings replace those recorded before. Call it after
+changing a DOM in code. Changing or rebuilding a file drops its analysis.
 
 Syntax and build errors, operator-call errors and stage failures stay with the
 part that finds them: they are about the text, or about a failure of the
 tool, and leave nothing in the DOM for a rule to check. Translation problems
-belong to the compiler.
+belong to the compiler: `OMCv2.translateModel` returns them in its result and
+does not record them on the resources, so a library translated with many
+models does not collect their errors.
 
 ## 9. Limitations
 
 - **The operator-call stage is not atomic.** Building a call moves its operands
   out of the chain before the call is applied. If anything throws in between,
-  the chains of the calls built so far are left hollow. Unlinking or
-  rebuilding the file restores them.
-- **No reload from disk.** `load(Path)` loads a file once; to reload it, pass
-  its content to `reload(URI, String)`.
-- **`CrmlResource.unlink()` and `rebuild()` are package-private** and do not
-  remove references from outside. Only `CrmlWorkspace` calls them, after
-  removing those references.
+  the chains of the calls built so far are left hollow. Rebuilding the file
+  restores them.
+- **No reload from disk.** `load(Path)` loads a file once; to load it again,
+  `put` its content.
+- **`CrmlResource.rebuild()` is package-private** and does not remove
+  references from outside. Only `CrmlWorkspace` calls it, after removing
+  those references.
+- **Declaration identity is not kept.** After a dependency changes, a
+  dependent's declarations are new objects; references to them from models
+  built in code are cleared and reported in `Invalidation.cleared()`.
+- **Rebuilding is eager.** Changing a library that every loaded file uses
+  rebuilds the DOM of every linked dependent from its parse tree at once;
+  only resolving waits until a file is asked for.
 - **No rename refactoring.** `SourceMap.Link` has the name of a reference but
   not its token, and the node of the host is not always the name (a class's
   superclass, a constructor binding). Producing the text edits of a rename

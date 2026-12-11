@@ -53,7 +53,7 @@ public class NothingDroppedSilentlyTest {
     void aPartLeftOutIsAnError(String part, String source) {
         CrmlResource resource = new CrmlWorkspace().load(source);
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, resource.getState(), part + ": " + resource.getDiagnostics(Severity.ERROR));
+        assertFalse(resource.getParsed().syntax().hasErrors(), part + ": " + resource.getDiagnostics(Severity.ERROR));
         assertFalse(resource.isComplete());
         assertTrue(kinds(resource).contains(Kind.DOM_BUILD), part + ": " + resource.getDiagnostics(Severity.ERROR));
         assertTrue(hasVariable((Model) resource.getRoot(), "ok"), "the rest of the model is built");

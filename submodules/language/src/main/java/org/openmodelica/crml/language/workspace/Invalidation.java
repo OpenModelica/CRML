@@ -9,15 +9,15 @@ import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.resource.Resource;
 
 /**
- * What loading a file changed beyond the file itself: see
- * {@link CrmlWorkspace#reload(org.eclipse.emf.common.util.URI, String)}.
+ * What one {@link CrmlWorkspace#put put} or
+ * {@link CrmlWorkspace#remove remove} did beyond the file itself.
  *
  * <p>A file is affected if it depends, directly or through other files, on
- * a name the loaded file declares now or declared before. Affected files are
- * unlinked (or, if that is not possible, rebuilt) and resolved again by the
- * next {@link CrmlWorkspace#resolve()}. Objects outside the affected files
- * that referred to objects that no longer exist, e.g. a model built in code,
- * lose those references.
+ * a name the changed file declares now or declared before. Affected files
+ * that were linked are {@linkplain #invalidated() rebuilt} from their parse
+ * tree and resolved again when next asked for. Objects outside the affected
+ * files that referred to objects that no longer exist, e.g. a model built in
+ * code, lose those references ({@link #cleared()}).
  */
 public final class Invalidation {
 
@@ -54,32 +54,41 @@ public final class Invalidation {
     }
 
     private final CrmlResource resource;
-    private final List<CrmlResource> rebuilt;
-    private final List<CrmlResource> unlinked;
+    private final boolean changed;
+    private final List<CrmlResource> invalidated;
     private final List<ClearedReference> cleared;
 
-    Invalidation(CrmlResource resource, List<CrmlResource> rebuilt, List<CrmlResource> unlinked,
+    Invalidation(CrmlResource resource, boolean changed, List<CrmlResource> invalidated,
             List<ClearedReference> cleared) {
         this.resource = resource;
-        this.rebuilt = Collections.unmodifiableList(new ArrayList<>(rebuilt));
-        this.unlinked = Collections.unmodifiableList(new ArrayList<>(unlinked));
+        this.changed = changed;
+        this.invalidated = Collections.unmodifiableList(new ArrayList<>(invalidated));
         this.cleared = Collections.unmodifiableList(new ArrayList<>(cleared));
     }
 
-    /** The loaded file. */
+    /** What a change that changed nothing did: nothing. */
+    static Invalidation unchanged(CrmlResource resource) {
+        return new Invalidation(resource, false, Collections.<CrmlResource>emptyList(),
+            Collections.<ClearedReference>emptyList());
+    }
+
+    /**
+     * The file that was put or removed. For a {@code remove} of a URI that
+     * was not loaded, null.
+     */
     public CrmlResource resource() { return resource; }
 
     /**
-     * The files that depend on it and were unlinked in place: their
-     * declarations are the same objects, their expressions were built again.
+     * False if nothing was done: {@code put} got the text the file already
+     * had, or {@code remove} a URI that was not loaded.
      */
-    public List<CrmlResource> unlinked() { return unlinked; }
+    public boolean changed() { return changed; }
 
     /**
-     * The files that depend on it and could not be unlinked, so they were
-     * built again from their parse tree: all their objects are new.
+     * The files that depend on it and were rebuilt from their parse tree:
+     * all their objects are new, and they need resolving again.
      */
-    public List<CrmlResource> rebuilt() { return rebuilt; }
+    public List<CrmlResource> invalidated() { return invalidated; }
 
     /** The references outside the affected files that were removed. */
     public List<ClearedReference> cleared() { return cleared; }

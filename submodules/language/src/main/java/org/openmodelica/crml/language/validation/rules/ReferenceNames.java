@@ -58,7 +58,7 @@ import org.openmodelica.crml.model.metamodel.NamedEntity;
  * <li>operator calls and unit aliases, which have no name in the source
  *     map;</li>
  * <li>objects built in code, which have no names to check;</li>
- * <li>a file that is not linked yet (built only, or unlinked), see
+ * <li>a file that is not linked yet (built or rebuilt, not resolved yet), see
  *     {@link CrmlResource#isLinked()}: there is nothing to compare.</li>
  * </ul>
  */

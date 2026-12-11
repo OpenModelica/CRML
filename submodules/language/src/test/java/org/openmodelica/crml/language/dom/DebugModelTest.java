@@ -11,7 +11,7 @@ import org.openmodelica.crml.language.pretty.PrettyPrint;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.InspectingWorkspace;
-import org.openmodelica.crml.language.workspace.InspectingWorkspace.Stage;
+import org.openmodelica.crml.language.workspace.InspectingPipeline.Stage;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**

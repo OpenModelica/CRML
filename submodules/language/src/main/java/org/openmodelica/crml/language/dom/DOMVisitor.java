@@ -44,8 +44,6 @@ import org.openmodelica.crml.language.dom.util.ScopeResolver;
 import org.openmodelica.crml.language.opcall.MixfixParser;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
-import org.openmodelica.crml.model.metamodel.CRMLPackage;
-import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Kind;
 import org.openmodelica.crml.language.workspace.SourceMap;
 import org.openmodelica.crml.model.metamodel.ConstantValue;
@@ -81,17 +79,6 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     /** A visitor that traces what it builds in {@code sources}. */
     public DOMVisitor(SourceMap sources) {
         this.sources = sources;
-    }
-
-    /**
-     * A visitor for a DOM built before, e.g. to unlink it: {@link #root()},
-     * {@link #operatorParser()} and {@link #resolveOperatorCalls} work on
-     * {@code root}, and what it builds is traced in {@code sources}, the map
-     * of {@code root}.
-     */
-    public DOMVisitor(SourceMap sources, EObject root) {
-        this.sources = sources;
-        this.builtRoot = root;
     }
 
     /** Where each object built so far is in the source. */
@@ -323,54 +310,6 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     @Override
     public void name(EObject host, EStructuralFeature reference, String id) {
         sources.recordLink(host, reference, id, null);
-    }
-
-    /**
-     * Queues a reference whose name is in the source map already to be linked
-     * again, e.g. after the files it may refer into changed. The reference
-     * should be unset; a many-valued one gets the declaration added.
-     */
-    public void relink(EObject host, EStructuralFeature reference, String id, ScopeResolutionOptions options) {
-        crossrefTasks.add(new LinkerTask(host, reference, id, options));
-    }
-
-    /**
-     * Builds {@code value} again from the source it was built from, as a new
-     * object that is not part of the DOM yet; its references are queued to
-     * be linked. The source is the node of {@code value} or, for the
-     * definition of a variable in constructor form ({@code T o (x = e)},
-     * which has none), the arguments of the variable.
-     *
-     * @return the new value; null if {@code value} was not built from the source
-     */
-    public EObject rebuild(EObject value) {
-        ParseTree node = sources.node(value);
-        if (node != null) {
-            BuildResult built = build(node);
-            return built instanceof BuildResult.SingleBuildResult
-                ? ((BuildResult.SingleBuildResult<?>) built).<EObject>result() : null;
-        }
-        Var_defContext constructorForm = constructorForm(sources, value);
-        return constructorForm == null ? null : vars.definition(constructorForm);
-    }
-
-    /** True if {@link #rebuild} can build {@code value} again from {@code sources}. */
-    public static boolean canRebuild(SourceMap sources, EObject value) {
-        return sources.node(value) != null || constructorForm(sources, value) != null;
-    }
-
-    /** The declaration whose arguments {@code value} was made from, if it is a definition in constructor form. */
-    private static Var_defContext constructorForm(SourceMap sources, EObject value) {
-        EObject container = value.eContainer();
-        if (!(container instanceof Variable) || value.eContainingFeature() != CRMLPackage.Literals.ELEMENT__DEFINITION) {
-            return null;
-        }
-        ParseTree around = sources.node(container);
-        // The variable is traced to its var_def, or to the element that wraps it.
-        Var_defContext declaration = around instanceof Var_defContext ? (Var_defContext) around
-            : around instanceof ParserRuleContext ? ((ParserRuleContext) around).getRuleContext(Var_defContext.class, 0)
-            : null;
-        return declaration != null && declaration.arg_list() != null ? declaration : null;
     }
 
     /**

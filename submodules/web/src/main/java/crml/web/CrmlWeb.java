@@ -24,7 +24,7 @@ public class CrmlWeb {
     try {
       CrmlWorkspace workspace = new CrmlWorkspace();
       CrmlResource resource = workspace.load(crml);
-      if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
+      if (resource.getParsed().syntax().hasErrors()) {
         return "ERROR unable to parse";
       }
       // Resolving also validates: unresolved references and the CRML rules are among the errors.

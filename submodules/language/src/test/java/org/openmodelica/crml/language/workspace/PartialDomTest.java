@@ -35,7 +35,7 @@ public class PartialDomTest {
         CrmlResource r = ws.load("model M is {\n  Boolean x is true\n  Boolean y is x;\n};");
         ws.resolve();
 
-        assertEquals(CrmlResource.State.SYNTAX_ERRORS, r.getState(), "the state tells there were syntax errors");
+        assertTrue(r.getParsed().syntax().hasErrors(), "the parse result tells there were syntax errors");
         assertFalse(r.isComplete());
         assertFalse(r.needsResolving(), "resolved once");
         Model m = (Model) r.getRoot();
@@ -51,7 +51,7 @@ public class PartialDomTest {
         CrmlResource r = ws.load("library L is {\n  Boolean y is true;\n  Template b1 'or' b2 = not (not b1 and not b2);\n};");
         ws.resolve();
 
-        assertEquals(CrmlResource.State.BUILD_FAILED, r.getState());
+        assertFalse(r.getParsed().syntax().hasErrors(), "no syntax errors: building failed");
         assertFalse(r.isComplete());
         assertEquals(1, ((org.openmodelica.crml.model.metamodel.Library) r.getRoot()).getOperators().size());
         assertEquals(Collections.singletonList(Kind.DOM_BUILD), kinds(r));

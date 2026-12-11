@@ -45,7 +45,7 @@ import crml.language.grammar.crmlLexer;
  *
  * <p>Only objects of the DOM are traced. An object that leaves it (a
  * Sequence replaced by the call it spells out, a fragment a builder made but
- * did not keep) is {@link #forget forgotten}, so the map never answers with
+ * did not keep) is forgotten ({@link #replace}, {@link #prune}), so the map never answers with
  * an object that is no longer in the file. Objects that are not part of the
  * DOM yet, i.e. while they are being built, can be traced and queried.
  * Passing an object of another resource is an error.
@@ -195,11 +195,8 @@ public final class SourceMap extends AdapterImpl {
         forget(original);
     }
 
-    /**
-     * Stops tracing {@code object} and everything it contains, e.g. a subtree
-     * that is removed from the DOM or about to be built again.
-     */
-    public void forget(EObject object) {
+    /** Stops tracing {@code object} and everything it contains: it was replaced in the DOM. */
+    private void forget(EObject object) {
         if (object == null) {
             return;
         }
@@ -242,11 +239,6 @@ public final class SourceMap extends AdapterImpl {
         checkNotForeign(host);
         List<Link> recorded = links.get(host);
         return recorded == null ? Collections.<Link>emptyList() : Collections.unmodifiableList(recorded);
-    }
-
-    /** The objects that have names recorded for their references, in no particular order. */
-    public List<EObject> linkHosts() {
-        return new ArrayList<>(links.keySet());
     }
 
     /** The names {@code host.feature} is written with, in source order; empty if none. */

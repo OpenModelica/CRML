@@ -319,7 +319,7 @@ public class ScopesTest {
             + "Boolean y is x 'or' x;\n"
             + "};");
 
-        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), ws::resolve);
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> { ws.resolve(); });
 
         assertEquals(4, ((Library) m.getRoot()).getAllOperators().size(), "all four are in scope");
         List<CustomOperator> mixfix = scopes.operators((Library) m.getRoot());

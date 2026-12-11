@@ -125,13 +125,13 @@ final class Job {
             if (config.printAst() && parsed != null && parsed.ast() != null) {
                 section(out, "AST", parsed.toPrettyTree());
             }
-            if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
+            if (parsed != null && parsed.syntax().hasErrors()) {
                 reportAll(err, resource.getDiagnostics(), config.stacktrace());
                 return Outcome.FAILED;
             }
 
             EObject root = buildObjectModel(workspace, resource, config.printDom(), out);
-            // resolve() validates what it resolved; this also covers a file it could not resolve.
+            // Resolving checked the CRML rules; validating adds the constraints of EMF.
             workspace.validate(resource);
             reportAll(err, resource.getDiagnostics(), config.stacktrace());
             if (!resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR).isEmpty()) {
