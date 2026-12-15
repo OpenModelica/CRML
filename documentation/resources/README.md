@@ -5,7 +5,7 @@
 ## CRML Language and Tooling
 
 ### Tutorial
-- To be completed!!!
+- MODPROD'2023 Tutorial To be completed!!!
 
 ### Language semantics and OpenModelica integration
 
@@ -22,6 +22,10 @@
 
 ## Earlier work CRML builds on (FORM-L, ETL, Modelica_Requirements)
 
+### Theoretical basis for CRML's 4-valued temporal logic
+
+- Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems. In *2018 Annual IEEE International Systems Conference (SysCon)*, Vancouver, BC, Canada, April 23-26, 2018, pp. 1-8. DOI:[10.1109/SYSCON.2018.8369502](https://doi.org/10.1109/SYSCON.2018.8369502)**. 
+
 ### FORM-L and Modelica initiatives to express requirements
 - Jardin, A., Bouskela, D., Nguyen, T., Ruel, N., Thomas, E., & Chastanet, L. (2011). **Modelling of System Properties in a Modelica Framework.** In *Proceedings of the 8th International Modelica Conference*, Dresden, Germany, March 20–22, 2011, pp. 579 ff. [PDF](https://ep.liu.se/ecp/063/065/ecp11063065.pdf)
 
@@ -31,7 +35,5 @@
 
 - Garro, A., Tundis, A., Bouskela, D., Jardin, A., et al. (2022). **Formal requirements modeling for cyber-physical systems engineering: an integrated solution based on FORM-L and Modelica.** *Requirements Engineering*, 27, 1–30. DOI: [10.1007/s00766-021-00359-z](https://doi.org/10.1007/s00766-021-00359-z)
 
-### Theoretical Basis for CRML's 4-valued temporal logic
 
-- Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems.** *(Cited in the 2023 and 2025 CRML papers as the theoretical basis for CRML's 4-valued temporal logic; full bibliographic details and link still to be verified.)*
 
