@@ -1,5 +1,5 @@
 # Aliases of BecomesTrueInside_verif_ref.mat: where it records a generated signal
-# that no name ties to it. Format and rules: ReferenceResolver and Aliases in
+# that no name ties to it. Format and rules: Aliases in
 # compiler/src/test/.../verification/engine/verification/reference.
 #
 # The reference model, CRML_test.ETL.BecomesTrueInside, keeps the output as a

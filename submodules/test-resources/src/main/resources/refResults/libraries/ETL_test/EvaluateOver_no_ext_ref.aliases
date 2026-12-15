@@ -1,5 +1,5 @@
 # Aliases of EvaluateOver_no_ext_ref.mat: where it records a generated signal that no name ties
-# to it. Format and rules: ReferenceResolver and Aliases in
+# to it. Format and rules: Aliases in
 # compiler/src/test/.../verification/engine/verification/reference.
 #
 # phi1 is 'if (2.0 < time) and (time < 3.5) then undecided else false'. The
@@ -9,7 +9,7 @@
 # is only the Boolean that is true between 2 s and 3.5 s, not the value.
 #
 # generated signal   reference signal   encoding
-phi1                 and4_1.y           BOOLEAN4
+phi1                 and4_1.y           VALUE
 
 # P1 is '[ new Event b1, new Event not b1 ]', open while b1 is true. The reference
 # model builds it as a time locator:
@@ -20,3 +20,10 @@ phi1                 and4_1.y           BOOLEAN4
 P1.is_open                   during.y[1].timePeriod                VALUE
 P1.isLeftBoundaryIncluded    during.y[1].isLeftBoundaryIncluded    VALUE
 P1.isRightBoundaryIncluded   during.y[1].isRightBoundaryIncluded   VALUE
+
+# b1 is given in the reference model by a block of the CRML
+# library named after the variable (BooleanTable): the value
+# is the block's output y, a plain Boolean.
+#
+# generated signal   reference signal   encoding
+b1                   b1.y               BOOLEAN

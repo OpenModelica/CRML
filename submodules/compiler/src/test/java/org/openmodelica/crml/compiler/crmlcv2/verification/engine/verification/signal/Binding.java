@@ -22,7 +22,7 @@ public final class Binding {
         return new Binding(signal, encoding, "generated", false);
     }
 
-    /** A signal of the reference; {@code origin} says how it was found, e.g. "alias" or "rule: block output". */
+    /** A signal of the reference; {@code origin} says how it was found: "alias" or "same name". */
     public static Binding reference(String signal, Encoding encoding, String origin) {
         return new Binding(signal, encoding, origin, false);
     }
@@ -41,7 +41,7 @@ public final class Binding {
         return encoding;
     }
 
-    /** How the signal was found: "generated", "same name", "alias", or "rule: ...". */
+    /** How the signal was found: "generated", "same name" or "alias". */
     public String origin() {
         return origin;
     }

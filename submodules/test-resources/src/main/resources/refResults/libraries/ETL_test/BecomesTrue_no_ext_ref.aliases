@@ -1,5 +1,5 @@
 # Aliases of BecomesTrue_no_ext_ref.mat: where it records a generated signal that no
-# name ties to it. Format and rules: ReferenceResolver and Aliases in
+# name ties to it. Format and rules: Aliases in
 # compiler/src/test/.../verification/engine/verification/reference.
 #
 # The reference model, CRML_test.ETL.BecomesTrue_no_ext, keeps c1, c2 and c3 as
@@ -22,3 +22,12 @@
 c1.out               _Clocks.BaseClock_0.SubClock_1.activationCount    COUNTER
 c2.out               _Clocks.BaseClock_2.SubClock_1.activationCount    COUNTER
 c3.out               _Clocks.BaseClock_4.SubClock_1.activationCount    COUNTER
+
+# b1, b2 and b3 are given in the reference model by a block of the CRML
+# library named after the variable (BooleanTable, BooleanConstant): the value
+# is the block's output y, a plain Boolean.
+#
+# generated signal   reference signal   encoding
+b1                   b1.y               BOOLEAN
+b2                   b2.y               BOOLEAN
+b3                   b3.y               BOOLEAN

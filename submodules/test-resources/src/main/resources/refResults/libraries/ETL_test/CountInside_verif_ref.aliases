@@ -1,0 +1,9 @@
+# Aliases of CountInside_verif_ref.mat: where it records a generated signal that no
+# name ties to it. Format and rules: Aliases in
+# compiler/src/test/.../verification/engine/verification/reference.
+
+# P1 is given in the reference model as a time locator (TimeLocatorConnector):
+# its open flag is timePeriod. Its boundary flags have the generated names.
+#
+# generated signal   reference signal   encoding
+P1.is_open           P1.timePeriod      VALUE

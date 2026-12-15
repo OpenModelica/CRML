@@ -8,8 +8,8 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.evaluation.Omc
 
 /**
  * Every output of the model and what came of comparing it with the reference,
- * and the omc runs that read the signals. {@link #ok()} unless the signals could
- * not be read; whether the outputs are acceptable is the monitor's call.
+ * and the omc run that compared them. {@link #ok()} unless the comparison
+ * stopped; whether the outputs are acceptable is the monitor's call.
  */
 public final class VerificationResult {
 
@@ -31,12 +31,12 @@ public final class VerificationResult {
         return directory;
     }
 
-    /** Every output, in model order; empty if the signals could not be read. */
+    /** Every output, in model order; empty if the comparison stopped. */
     public List<OutputResult> outputs() {
         return outputs;
     }
 
-    /** The omc runs that read the names and points of the signals, in order. */
+    /** The omc run that compared the signals. */
     public List<OmcRun> runs() {
         return runs;
     }
@@ -45,7 +45,7 @@ public final class VerificationResult {
         return problem == null;
     }
 
-    /** Why the signals could not be read, or null. */
+    /** Why the comparison stopped, or null. */
     public String reason() {
         return problem;
     }

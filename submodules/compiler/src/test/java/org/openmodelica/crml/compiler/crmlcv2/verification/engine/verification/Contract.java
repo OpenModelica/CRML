@@ -26,7 +26,8 @@ final class Contract {
         String name = output.name;
         switch (output.kind) {
             case SCALAR:
-                return single(name, output.real ? Encoding.REAL : output.boolean4 ? Encoding.BOOLEAN4 : Encoding.VALUE);
+                // Boolean and Requirement are Boolean4 in the compiled model, a discrete value like the rest.
+                return single(name, output.real ? Encoding.REAL : Encoding.VALUE);
             case CLOCK:
                 // CRMLClock.out is true4 exactly at the clock's ticks.
                 return single(name + ".out", Encoding.PULSES);

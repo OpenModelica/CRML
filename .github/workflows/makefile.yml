@@ -33,12 +33,15 @@ jobs:
         sudo apt-get install ca-certificates curl gnupg lsb-release
         curl -fsSL http://build.openmodelica.org/apt/openmodelica.asc | sudo gpg --dearmor -o /usr/share/keyrings/openmodelica-keyring.gpg
         gpg --show-keys /usr/share/keyrings/openmodelica-keyring.gpg
-        # Or replace stable with nightly or release
+        # Locked to 1.27.2, from the release channel: the 1.28 betas on the
+        # stable channel read simulation results in scripts far more slowly.
+        # The install fails, rather than moves on, once 1.27.2 is gone.
         echo \
           "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/openmodelica-keyring.gpg] https://build.openmodelica.org/apt \
-          $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/openmodelica.list > /dev/null
+          $(lsb_release -cs) release" | sudo tee /etc/apt/sources.list.d/openmodelica.list > /dev/null
         sudo apt update
-        sudo apt install omc omlibrary
+        sudo apt install omc=1.27.2-1 omlibrary=1.27.2-1
+        omc --version
     
     - name: build the crml-compiler
       run: |
