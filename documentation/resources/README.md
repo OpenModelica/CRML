@@ -5,7 +5,7 @@
 ## CRML Language and Tooling
 
 ### Tutorial
-- MODPROD'2023 Tutorial To be completed!!!
+- Buffoni L., Pop A., Bouskela D. et al. (2023). **Tutorial 3: CRML a Language for Verifying Realistic Dynamic Requirements.* In *Proceedings of the 17th MODPROD Workshop*, Linköping, Sweden, Feb. 7-8, 2023.
 
 ### Language semantics and OpenModelica integration
 
