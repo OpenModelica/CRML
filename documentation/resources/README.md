@@ -1,10 +1,13 @@
-# List of CRML related publications and research material
-
-# Published papers on CRML (Common Requirement Modeling Language)
+# CRML Publication Lists
 
 *Compiled 2026-12-10. Draft: built from web indexes (the LiU Electronic Conference Proceedings, ResearchGate, SciProfiles and publisher pages). Google Scholar has **not yet** been checked; this list will be checked against it once a browser is available.*
 
-## Papers on CRML itself
+## CRML Language and Tooling
+
+### Tutorial
+- To be completed!!!
+
+### Language semantics and OpenModelica integration
 
 - Bouskela, D., Buffoni, L., Jardin, A., Molnár, V., Pop, A., & Zavada, Á. (2023). **The Common Requirement Modeling Language.** In *Proceedings of the 15th International Modelica Conference 2023*, Aachen, Germany, October 9–11, 2023. Linköping Electronic Conference Proceedings 204, pp. 497–510. DOI: [10.3384/ecp204497](https://doi.org/10.3384/ecp204497) · [Article page](https://ecp.ep.liu.se/index.php/modelica/article/view/960) · [PDF](https://ecp.ep.liu.se/index.php/modelica/article/download/960/868/981) · [ResearchGate](https://www.researchgate.net/publication/378889267_The_Common_Requirement_Modeling_Language)
 
@@ -12,12 +15,14 @@
 
 - Pop, A., Buffoni, L., Jardin, A., & Bouskela, D. (2025). **OpenModelica – The Common Requirement Modelling Language (CRML) Integration.** *MODPROD 2025* (presentation slides, published in the MODPROD workshop series), 37(19):31. [Article page](https://wcc.ep.liu.se/index.php/MODPROD/article/view/1417) · [PDF](https://wcc.ep.liu.se/index.php/MODPROD/article/download/1417/725/1981)
 
-## Related talks (not peer-reviewed)
+
+## CRML Related talks (not peer-reviewed)
 
 - Pop, A. et al. (2024). **OpenModelica – The Common Requirement Modelling Language (CRML) Integration.** OpenModelica Workshop 2024, slides. [PDF](https://openmodelica.org/images/M_images/OpenModelicaWorkshop_2024/12_adrpo-OpenModelica-CRML-integration.pdf)
 
 ## Earlier work CRML builds on (FORM-L, ETL, Modelica_Requirements)
 
+### FORM-L and Modelica initiatives to express requirements
 - Jardin, A., Bouskela, D., Nguyen, T., Ruel, N., Thomas, E., & Chastanet, L. (2011). **Modelling of System Properties in a Modelica Framework.** In *Proceedings of the 8th International Modelica Conference*, Dresden, Germany, March 20–22, 2011, pp. 579 ff. [PDF](https://ep.liu.se/ecp/063/065/ecp11063065.pdf)
 
 - Otter, M., Thuy, N., Bouskela, D., Buffoni, L., Elmqvist, H., Fritzson, P., Garro, A., Jardin, A., Olsson, H., Payelleville, M., Schamai, W., Thomas, E., & Tundis, A. (2015). **Formal Requirements Modeling for Simulation-Based Verification.** In *Proceedings of the 11th International Modelica Conference*, Versailles, France. [PDF (CORE)](https://core.ac.uk/download/31020843.pdf) · [ResearchGate](https://www.researchgate.net/publication/300465978_Formal_Requirements_Modeling_for_Simulation-Based_Verification)
@@ -25,6 +30,8 @@
 - Garro, A., Tundis, A., Bouskela, D., Jardin, A., Thuy, N., Otter, M., Buffoni, L., Fritzson, P., Sjölund, M., Schamai, W., & Olsson, H. (2016). **On formal cyber physical system properties modeling: A new temporal logic language and a Modelica-based solution.** In *2016 IEEE International Symposium on Systems Engineering (ISSE)*. DOI: [10.1109/SysEng.2016.7753137](https://doi.org/10.1109/SysEng.2016.7753137)
 
 - Garro, A., Tundis, A., Bouskela, D., Jardin, A., et al. (2022). **Formal requirements modeling for cyber-physical systems engineering: an integrated solution based on FORM-L and Modelica.** *Requirements Engineering*, 27, 1–30. DOI: [10.1007/s00766-021-00359-z](https://doi.org/10.1007/s00766-021-00359-z)
+
+### Theoretical Basis for CRML's 4-valued temporal logic
 
 - Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems.** *(Cited in the 2023 and 2025 CRML papers as the theoretical basis for CRML's 4-valued temporal logic; full bibliographic details and link still to be verified.)*
 
