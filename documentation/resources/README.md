@@ -18,6 +18,10 @@
 ### Case studies
 - Mazurié, B. (2023). **Start of a new design method for a competitive Small Modular Reactor (SMR) adaptable to future uses.** KTH Master Thesis, 2023. [PDF](https://urn.kb.se/resolve?urn=urn:nbn:se:kth:diva-324714)
 
+- Yang, E. et al. (2025). **Standardized model-based systems engineering applied to substation automation systems testing,** In *28th International Conference and Exhibition on Electricity Distribution (CIRED 2025)*, Geneva, Switzerland, June 16-19, 2025, pp. 2151-2155, DOI:[ 10.1049/icp.2025.2055](https://doi.org/10.1016/j).
+
+- Yang, E., Cantenot J., Effantin C. et al. (2026). **Product Lifecycle Management and Model Based System Engineering applied to Substation Automation System**. In 
+
 ## CRML Related talks (not peer-reviewed)
 
 - Pop, A. et al. (2024). **OpenModelica – The Common Requirement Modelling Language (CRML) Integration.** OpenModelica Workshop 2024, slides. [PDF](https://openmodelica.org/images/M_images/OpenModelicaWorkshop_2024/12_adrpo-OpenModelica-CRML-integration.pdf)
@@ -26,7 +30,7 @@
 
 ### Theoretical basis for CRML's 4-valued temporal logic
 
-- Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems. In *2018 Annual IEEE International Systems Conference (SysCon)*, Vancouver, BC, Canada, April 23-26, 2018, pp. 1-8. DOI:[10.1109/SYSCON.2018.8369502](https://doi.org/10.1109/SYSCON.2018.8369502)**. 
+- Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems.** In *2018 Annual IEEE International Systems Conference (SysCon)*, Vancouver, BC, Canada, April 23-26, 2018, pp. 1-8. DOI:[10.1109/SYSCON.2018.8369502](https://doi.org/10.1109/SYSCON.2018.8369502)**. 
 
 ### FORM-L and Modelica initiatives to express requirements
 - Jardin, A., Bouskela, D., Nguyen, T., Ruel, N., Thomas, E., & Chastanet, L. (2011). **Modelling of System Properties in a Modelica Framework.** In *Proceedings of the 8th International Modelica Conference*, Dresden, Germany, March 20–22, 2011, pp. 579 ff. [PDF](https://ep.liu.se/ecp/063/065/ecp11063065.pdf)
