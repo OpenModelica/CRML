@@ -15,6 +15,8 @@
 
 - Pop, A., Buffoni, L., Jardin, A., & Bouskela, D. (2025). **OpenModelica – The Common Requirement Modelling Language (CRML) Integration.** *MODPROD 2025* (presentation slides, published in the MODPROD workshop series), 37(19):31. [Article page](https://wcc.ep.liu.se/index.php/MODPROD/article/view/1417) · [PDF](https://wcc.ep.liu.se/index.php/MODPROD/article/download/1417/725/1981)
 
+### Case studies
+- Mazurié, B. (2023). **Start of a new design method for a competitive Small Modular Reactor (SMR) adaptable to future uses.** KTH Master Thesis, 2023. [PDF](https://urn.kb.se/resolve?urn=urn:nbn:se:kth:diva-324714)
 
 ## CRML Related talks (not peer-reviewed)
 
