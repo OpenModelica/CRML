@@ -20,7 +20,7 @@
 
 - Yang, E. et al. (2025). **Standardized model-based systems engineering applied to substation automation systems testing,** In *28th International Conference and Exhibition on Electricity Distribution (CIRED 2025)*, Geneva, Switzerland, June 16-19, 2025, pp. 2151-2155, DOI:[ 10.1049/icp.2025.2055](https://doi.org/10.1016/j).
 
-- Yang, E., Cantenot J., Effantin C. et al. (2026). **Product Lifecycle Management and Model Based System Engineering applied to Substation Automation System**. In 
+- Yang, E., Cantenot J., Effantin C. et al. (2026). **Product Lifecycle Management and Model Based System Engineering applied to Substation Automation System**. In *CIGRE'26 Proceedings*, Paris, France, August 23-28, 2026, ref. B5_10842_2026. [Article Page](https://www.e-cigre.org/publications/detail/b5-10842-2026-product-lifecycle-management-applied-to-substation-automation-system-specification-documentation-and-visualization-tool.html)
 
 ## CRML Related talks (not peer-reviewed)
 
