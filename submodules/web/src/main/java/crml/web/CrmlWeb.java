@@ -1,7 +1,5 @@
 package crml.web;
 
-import java.util.List;
-
 import org.eclipse.emf.ecore.EObject;
 import org.teavm.jso.JSExport;
 
@@ -29,10 +27,14 @@ public class CrmlWeb {
       }
       // Resolving also validates: unresolved references and the CRML rules are among the errors.
       workspace.resolve();
-      List<CrmlDiagnostic> errors = resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR);
-      if (!errors.isEmpty()) {
-        // One text per call: the location would only be its inline URI.
-        return "ERROR " + errors.get(0).format(CrmlDiagnostic.LocationStyle.NONE);
+      for (CrmlDiagnostic error : resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR)) {
+        // The text is translated alone, without the files it depends on, so
+        // the problems of its dependencies are not errors, as on the JVM
+        // without a library path.
+        if (!error.getKind().isDependencyProblem()) {
+          // One text per call: the location would only be its inline URI.
+          return "ERROR " + error.format(CrmlDiagnostic.LocationStyle.NONE);
+        }
       }
       EObject dom = resource.getRoot();
       if (!(dom instanceof Model)) {

@@ -63,7 +63,9 @@ or
 ```
 
 `translate` returns the Modelica text that the omcv2 pipeline gives on the JVM for the same CRML file, or a text
-starting with `ERROR ` when the translation fails.
+starting with `ERROR ` when the translation fails. The text is translated alone, as a file without a library path
+is on the JVM: the dependencies it names are not loaded, and their problems (missing, broken, ambiguous, cyclic) are
+not errors.
 
 ## Demo
 
