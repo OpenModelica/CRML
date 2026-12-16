@@ -23,6 +23,13 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.verification.s
  * <li>{@code MATCH}, or {@code DIFFERS <how>}.</li>
  * </ul>
  * The script runs on its own in the case's directory ({@code omc verify.mos}).
+ * <p>
+ * The statements of a check read no script variable: the file names and the
+ * tolerance are written into them as literals, the signals are passed to the
+ * comparison as {@code readSimulationResult} calls, and the verdict is printed
+ * at once. In omc 1.28 every read of a script variable tries to load a library
+ * of that name and copies the variable's whole value, a few milliseconds each,
+ * so the eight reads a check used to make cost more than the comparison itself.
  */
 final class Comparison {
 
@@ -44,24 +51,27 @@ final class Comparison {
             .append("referenceNames := readSimulationResultVars(referenceFile);\n")
             // A file omc cannot read has no names: stop, rather than find nothing in it.
             .append("if size(resultNames, 1) == 0 or size(referenceNames, 1) == 0 then ")
-            .append("print(getErrorString() + \"\\n\"); exit(1); end if;\n")
-            .append("tolerance := ").append(tolerance).append(";\n");
+            .append("print(getErrorString() + \"\\n\"); exit(1); end if;\n");
+        String resultLiteral = Omc.literal(result);
+        String referenceLiteral = Omc.literal(reference);
         for (int i = 0; i < checks.size(); i++) {
             Observation.Check check = checks.get(i);
             String actual = check.actual.signal();
             String expected = check.expected.signal();
+            String prefix = "@@CHECK " + (i + 1) + " ";
             script.append("\n// ").append(check.describe()).append('\n')
-                .append("if not CRMLVerification.contains(referenceNames, ").append(Omc.literal(expected))
-                .append(") then\n  verdict := \"NOT_IN_REFERENCE\";\n")
-                .append("elseif not CRMLVerification.contains(resultNames, ").append(Omc.literal(actual))
-                .append(") then\n  verdict := \"MISSING\";\n")
+                .append("if not CRMLVerification.contains(readSimulationResultVars(").append(referenceLiteral)
+                .append("), ").append(Omc.literal(expected)).append(") then\n")
+                .append("  print(\"").append(prefix).append("NOT_IN_REFERENCE\\n\");\n")
+                .append("elseif not CRMLVerification.contains(readSimulationResultVars(").append(resultLiteral)
+                .append("), ").append(Omc.literal(actual)).append(") then\n")
+                .append("  print(\"").append(prefix).append("MISSING\\n\");\n")
                 .append("else\n")
-                .append("  actual := readSimulationResult(resultFile, {time, ").append(actual).append("});\n")
-                .append("  expected := readSimulationResult(referenceFile, {time, ").append(expected).append("});\n")
-                .append("  verdict := ").append(call(check.actual.encoding(), "actual", check.expected.encoding(),
-                    "expected", "tolerance")).append(";\n")
-                .append("end if;\n")
-                .append("print(\"@@CHECK ").append(i + 1).append(" \" + verdict + \"\\n\");\n");
+                .append("  print(\"").append(prefix).append("\" + ")
+                .append(call(check.actual.encoding(), signal(resultLiteral, actual), check.expected.encoding(),
+                    signal(referenceLiteral, expected), String.valueOf(tolerance)))
+                .append(" + \"\\n\");\n")
+                .append("end if;\n");
         }
         script.append("print(\"@@END\\n\" + getErrorString() + \"\\n\");\n");
         OmcRun run = Omc.run(directory, "verify.mos", script.toString());
@@ -80,6 +90,11 @@ final class Comparison {
         String comparison = actualEncoding.form() == Encoding.Form.TRAJECTORY ? "trajectory" : "steps";
         return "CRMLVerification." + comparison + "(" + converted(actualEncoding, actual) + ", "
             + converted(expectedEncoding, expected) + ", " + tolerance + ")";
+    }
+
+    /** The {time, value} matrix of {@code name} in the result file {@code file}, as a Modelica expression. */
+    private static String signal(String file, String name) {
+        return "readSimulationResult(" + file + ", {time, " + name + "})";
     }
 
     /** {@code signal}, converted to the canonical representation of its encoding's form. */

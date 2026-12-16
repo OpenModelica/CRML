@@ -244,7 +244,7 @@ protected
     "The instants of the events of a signal, the first count of instants: two points closer together than tolerance with different values"
     input Real points[:, :];
     input Real tolerance;
-    output Real instants[size(points, 2)];
+    output Real instants[size(points, 2)] = fill(0.0, size(points, 2)) "Only the first count are instants; omc 1.28 rejects an output with unset elements";
     output Integer count = 0;
   algorithm
     for i in 2:size(points, 2) loop

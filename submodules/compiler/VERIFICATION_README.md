@@ -302,8 +302,16 @@ Pulses and counters are both ticks, so they compare with each other but not with
 `Comparison.call` writes the comparison and the conversions of each check into `verify.mos`:
 
 ```
-verdict := CRMLVerification.steps(CRMLVerification.Compat.pulsesToCount(actual), expected, tolerance);
+print("@@CHECK 3 " + CRMLVerification.steps(
+  CRMLVerification.Compat.pulsesToCount(readSimulationResult("Case_res.mat", {time, b_ticks})),
+  readSimulationResult("Case_ref.mat", {time, b_ticks}), 0.0014) + "\n");
 ```
+
+The statements of a check read no script variable: file names and tolerance are literals and
+the verdict is printed at once. In omc 1.28 each read of a script variable costs a few
+milliseconds (it tries to load a library of that name and copies the whole value), which made
+`verify.mos` about twice as slow as with 1.27.2 when each check stored its signals and
+verdict in variables.
 
 ### 5. Comparing: `CRMLVerification`
 
