@@ -93,4 +93,10 @@ package wip_BooleanAtEvent
           initialScale=0.1)),
       experiment(StopTime=14));
   end BooleanAtEvent_verif;
+annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end wip_BooleanAtEvent;

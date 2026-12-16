@@ -5,4 +5,10 @@ function getRandom
         output Real x;
       algorithm
         x := Modelica.Math.Random.Utilities.impureRandom(id = s);
-      end getRandom;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end getRandom;

@@ -29,5 +29,10 @@ equation
       pattern=LinePattern.Dot,
       thickness=0.5));
   connect(duration.y, afterFor2.d1) annotation (Line(points={{-59,-60},{34,-60},
-          {34,-4},{39,-4}}, color={0,0,0}));
+          {34,-4},{39,-4}}, color={0,0,0}),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end AfterFor_no_ext2;

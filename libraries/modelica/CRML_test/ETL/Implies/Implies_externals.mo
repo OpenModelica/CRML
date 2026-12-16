@@ -14,5 +14,10 @@ equation
   connect(boolean4Constant2.y, b2)
     annotation (Line(points={{-39,-50},{110,-50}}, color={162,29,33}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end Implies_externals;

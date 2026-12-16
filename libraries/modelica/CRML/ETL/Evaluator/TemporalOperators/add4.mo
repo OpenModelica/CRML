@@ -7,4 +7,10 @@ function add4 "Boolean4 accumulation operator for requirements"
           output Boolean4 y;
         algorithm
           y := TruthTables.add4[Integer(x1), Integer(x2)];
-        end add4;
+        annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end add4;

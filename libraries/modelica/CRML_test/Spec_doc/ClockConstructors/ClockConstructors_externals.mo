@@ -8,5 +8,10 @@ equation
   connect(boolean4Constant1.y, b)
     annotation (Line(points={{-39,50},{110,50}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end ClockConstructors_externals;

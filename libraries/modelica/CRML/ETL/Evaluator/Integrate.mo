@@ -39,5 +39,10 @@ block Integrate
         annotation(
           Placement(transformation(extent = {{100, -90}, {120, -70}})),
           Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, fillColor = {255, 213, 170}, lineThickness = 5, fillPattern = FillPattern.Solid, borderPattern = BorderPattern.Raised, lineColor = {0, 0, 0}), Text(extent = {{-76, 54}, {74, -50}}, lineColor = {0, 0, 0}, fontName = "Symbol", textString = "")}),
-          Diagram(coordinateSystem(preserveAspectRatio = false)));
+          Diagram(coordinateSystem(preserveAspectRatio = false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
       end Integrate;

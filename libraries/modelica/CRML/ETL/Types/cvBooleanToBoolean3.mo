@@ -6,4 +6,10 @@ function cvBooleanToBoolean3 "Conversion from Boolean to Boolean3"
         output Boolean3 y;
       algorithm
         y := if x then Boolean3.true3 else Boolean3.false3;
-      end cvBooleanToBoolean3;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end cvBooleanToBoolean3;

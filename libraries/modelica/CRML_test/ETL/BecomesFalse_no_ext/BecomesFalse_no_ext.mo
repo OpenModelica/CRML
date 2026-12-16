@@ -55,5 +55,10 @@ equation
   connect(not4_1.y, event4ToEvent.u)
     annotation (Line(points={{-9,50},{-4.4,50}}, color={162,29,33}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end BecomesFalse_no_ext;

@@ -28,5 +28,10 @@ equation
   connect(clockToBoolean_c2.y, eventFilter.cond) annotation (Line(points={{4.8,
           -50},{26,-50},{26,8},{49,8}}, color={217,67,180}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end ClockFilter;

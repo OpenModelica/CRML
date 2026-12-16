@@ -37,5 +37,10 @@ block CRMLClockClock "Converts Clock into a CRMLClock"
         Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(lineColor = {28, 108, 200}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid, extent = {{-100, 100}, {100, -100}}),                                                                                                                                                                                                        Text(origin = {2, 52}, extent = {{-58, 16}, {58, -16}},
               textString="Clock -> CRMLClock",
               textColor={0,0,0})}),
-        Diagram(coordinateSystem(preserveAspectRatio = false)));
+        Diagram(coordinateSystem(preserveAspectRatio = false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
     end CRMLClockClock;

@@ -8,7 +8,11 @@ record TimeLocator "Description of a time locator"
         Boolean isRightBoundaryIncluded "true if right boundary belongs to the CTL";
         Integer indexMax "Number of allocated time periods";
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 
-</html>"));
+</html>"),
+    version = "1.0");
       end TimeLocator;

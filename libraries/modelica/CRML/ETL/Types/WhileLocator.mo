@@ -6,7 +6,11 @@ record WhileLocator "Description of a while locator"
         Boolean isLeftBoundaryIncluded "true if left boundary belongs to the CTL";
         Boolean isRightBoundaryIncluded "true if right boundary belongs to the CTL";
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 
-</html>"));
+</html>"),
+    version = "1.0");
       end WhileLocator;

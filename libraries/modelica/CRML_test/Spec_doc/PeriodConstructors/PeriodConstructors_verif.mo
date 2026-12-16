@@ -87,5 +87,10 @@ equation
         coordinateSystem(preserveAspectRatio=false,
         extent={{-200,-100},{160,100}},
         initialScale=0.1)),
-    experiment(StopTime=14));
+    experiment(StopTime=14),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end PeriodConstructors_verif;

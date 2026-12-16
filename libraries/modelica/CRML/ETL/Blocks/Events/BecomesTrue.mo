@@ -18,5 +18,10 @@ model BecomesTrue "Events generated when a Boolean becomes true"
             Line(points = {{-6.6, 0}, {-45.6, 0}}, color = {217, 67, 180}));
           annotation(
             Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, lineColor = {0, 0, 0}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Line(points = {{30, 78}, {30, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Text(extent = {{-250, 170}, {250, 110}}, textString = "%name", lineColor = {0, 0, 255}), Line(points = {{-80, 34}, {-50, 34}, {-50, 78}, {-50, 78}, {-50, 34}, {52, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Line(points = {{-86, -52}, {-50, -52}, {-50, -8}, {-8, -8}, {-8, -54}, {-8, -54}}, color = {162, 29, 33}), Ellipse(extent = {{20, 88}, {40, 68}}, lineColor = {0, 140, 72}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Ellipse(extent = {{-60, 88}, {-40, 68}}, lineColor = {0, 140, 72}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Line(points = {{-8, -54}, {28, -54}, {28, -8}, {52, -8}, {52, -54}, {76, -54}}, color = {162, 29, 33})}),
-            Diagram(coordinateSystem(preserveAspectRatio = false)));
+            Diagram(coordinateSystem(preserveAspectRatio = false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
         end BecomesTrue;

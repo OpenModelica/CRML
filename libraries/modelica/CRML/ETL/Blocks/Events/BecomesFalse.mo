@@ -23,6 +23,10 @@ equation
           annotation(
             Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 102}, {100, -98}}, lineColor = {0, 0, 0}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-250, 170}, {250, 110}}, textString = "%name", lineColor = {0, 0, 255}), Line(points = {{-80, 34}, {-50, 34}, {-4, 34}, {-50, 34}, {-50, 34}, {52, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Line(points = {{-86, -52}, {-50, -52}, {-50, -8}, {-8, -8}, {-8, -54}, {-8, -54}}, color = {0, 0, 0}), Line(points = {{54, 78}, {54, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Line(points = {{-8, -54}, {28, -54}, {28, -8}, {52, -8}, {52, -54}, {76, -54}}, color = {0, 0, 0}), Line(points = {{-8, 78}, {-8, 34}}, color = {0, 140, 72}, pattern = LinePattern.Dot), Ellipse(extent = {{44, 88}, {64, 68}}, lineColor = {0, 140, 72}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Ellipse(extent = {{-18, 88}, {2, 68}}, lineColor = {0, 140, 72}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid)}),
             Diagram(coordinateSystem(preserveAspectRatio = false)),
-            Documentation(info = "<html>
-</html>"));
+            Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
+</html>"),
+    version = "1.0");
 end BecomesFalse;
