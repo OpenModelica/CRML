@@ -24,9 +24,10 @@ import org.openmodelica.crml.model.metamodel.Model;
  *
  * <p>Shared by the specification report and the verification suite, so both
  * see exactly the same front end. Never throws for a problem in the model:
- * loading and resolving report {@link #diagnostics() diagnostics}, the
- * translation is skipped if there are any, and an exception thrown by the
- * translation is kept as {@link #translationError()}.
+ * loading, resolving and validating report {@link #diagnostics() diagnostics},
+ * the translation is skipped if there are errors, as the command line does,
+ * and an exception thrown by the translation is kept as
+ * {@link #translationError()}.
  */
 public final class CrmlFrontEnd {
 
@@ -58,10 +59,12 @@ public final class CrmlFrontEnd {
      * As {@link #run(Path)}, in a workspace of the caller's, e.g. to translate
      * several models of one run against the same loaded libraries. Libraries
      * must already be loaded ({@link CrmlWorkspace#loadLibraryPath()});
-     * resolving skips what an earlier run already resolved. With a library
-     * path, the {@link #diagnostics()} also hold the problems of the
-     * dependencies of {@code source} (missing, broken, ambiguous, cyclic, a
-     * library depending on a model); the errors of the other files are not
+     * resolving skips what an earlier run already resolved. The
+     * {@link #diagnostics()} are the errors of {@code source} (see
+     * {@link CrmlResource#getDiagnostics()}); the problems of its dependencies
+     * (missing, broken, ambiguous, cyclic, a library depending on a model)
+     * only with a library path, since a file translated alone has its
+     * dependencies missing by design. The errors of the other files are not
      * included.
      */
     public static CrmlFrontEnd run(CrmlWorkspace workspace, Path source) throws IOException {
@@ -69,8 +72,8 @@ public final class CrmlFrontEnd {
         List<CrmlResource> libraries = workspace.resources();
         libraries.remove(resource);
         List<String> syntaxErrors = new ArrayList<>();
-        if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
-            for (Resource.Diagnostic syntaxError : resource.getErrors()) {
+        if (resource.getParsed() != null && resource.getParsed().syntax().hasErrors()) {
+            for (Resource.Diagnostic syntaxError : resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR)) {
                 syntaxErrors.add(CrmlDiagnostic.format(syntaxError, LocationStyle.NONE));
             }
             return new CrmlFrontEnd(source, libraries, syntaxErrors, Collections.<Resource.Diagnostic>emptyList(),
@@ -81,9 +84,12 @@ public final class CrmlFrontEnd {
         // turns the ones that name an operator in scope into calls.
         workspace.resolve();
         EObject dom = resource.getRoot();
-        List<Resource.Diagnostic> diagnostics = new ArrayList<>(resource.getErrors());
-        if (!workspace.getLibraryPath().isEmpty()) {
-            diagnostics.addAll(dependencyProblems(workspace, resource));
+        List<Resource.Diagnostic> diagnostics = new ArrayList<>();
+        boolean withLibraries = !workspace.getLibraryPath().isEmpty();
+        for (CrmlDiagnostic error : resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR)) {
+            if (withLibraries || !error.getKind().isDependencyProblem()) {
+                diagnostics.add(error);
+            }
         }
         if (!diagnostics.isEmpty() || !(dom instanceof Model)) {
             return new CrmlFrontEnd(source, libraries, syntaxErrors, diagnostics, dom, null, null);
@@ -94,23 +100,6 @@ public final class CrmlFrontEnd {
         } catch (Throwable e) {
             return new CrmlFrontEnd(source, libraries, syntaxErrors, diagnostics, dom, null, e);
         }
-    }
-
-    /**
-     * The dependency problems of {@code resource}. The workspace reports them
-     * only as part of its validation, wrapped next to the resource's own
-     * errors, which are already in {@link #diagnostics()}.
-     */
-    private static List<Resource.Diagnostic> dependencyProblems(CrmlWorkspace workspace, CrmlResource resource) {
-        List<Resource.Diagnostic> problems = new ArrayList<>();
-        for (org.eclipse.emf.common.util.Diagnostic child : workspace.validate(resource).getChildren()) {
-            List<?> data = child.getData();
-            if (child.getSeverity() == org.eclipse.emf.common.util.Diagnostic.ERROR && !data.isEmpty()
-                    && data.get(0) instanceof Resource.Diagnostic && !resource.getErrors().contains(data.get(0))) {
-                problems.add((Resource.Diagnostic) data.get(0));
-            }
-        }
-        return problems;
     }
 
     public Path source() {

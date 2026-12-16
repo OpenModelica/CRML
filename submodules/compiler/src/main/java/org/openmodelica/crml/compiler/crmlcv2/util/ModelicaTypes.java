@@ -17,8 +17,8 @@ import org.openmodelica.crml.modelica.metamodel.Reference;
  * How a CRML type becomes a Modelica type.
  *
  * <p>Only the mapping lives here. What type a CRML value has is the model's
- * business: {@code Value#inferType()}, {@code TypeReference#toType()} and
- * {@code Variable#declaredType()}.
+ * business: {@code Value#getInferredType()}, {@code TypeReference#getValueType()} and
+ * {@code Variable#getDeclaredType()}.
  */
 public final class ModelicaTypes implements Modelica {
 
@@ -53,6 +53,11 @@ public final class ModelicaTypes implements Modelica {
                 return unresolved(ctx, type, "no Modelica class was generated for CRML class '"
                     + clazz.getName() + "'");
             }
+            // TODO(units): a domain that is a Type maps either to a generated Modelica type,
+            // resolvedRef(...) as for a class above (needs a 'type' ClassKind in modelica.xcore),
+            // or to builtinRef("Real") with quantity/unit modifications on each component
+            // (see VariableTransformer). The SIUnit may come from a parent: Type.findParameter.
+            // Partial types have no Modelica type of their own. See submodules/language/TYPES_TRACKER.md, Code generation.
             return unresolved(ctx, type, "a user type reference whose domain is "
                 + (domain == null ? "unset" : domain.eClass().getName()) + " has no Modelica mapping");
         }

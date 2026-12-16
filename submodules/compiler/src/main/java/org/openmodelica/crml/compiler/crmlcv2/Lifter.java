@@ -161,11 +161,11 @@ public final class Lifter implements Modelica {
 
     /**
      * The CRML type of one result of a lifted application, which declares the
-     * result array: the base type of {@code Value#inferType()}. Rejected with
+     * result array: the base type of {@code Value#getInferredType()}. Rejected with
      * {@code Lift.UnknownResultType} when it is not known.
      */
     public BuiltinType resultBuiltin(Value application) {
-        BuiltinType result = application.inferType().getBuiltinType();
+        BuiltinType result = application.getInferredType().getBuiltinType();
         if (result == null) {
             throw CRMLCompilerException.unsupported(Diagnostics.notYetImplemented("Lift.UnknownResultType",
                 "the result type of this " + application.eClass().getName() + " is not known, so its "

@@ -12,10 +12,10 @@ count [CustomOperator::@container.name == "ETL"] == 15
 
 # ---- BecomesTrueInside
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "BecomesTrueInside"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "BecomesTrueInside.mo"
 [TraceLink::@file == "BecomesTrueInside.trace", kind == "MODEL_TO_CLASS"].modelica.name == "BecomesTrueInside"
-[TraceLink::@file == "BecomesTrueInside.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "BecomesTrueInside.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "BecomesTrueInside.trace", kind == "UNSUPPORTED"] == 0
@@ -66,10 +66,10 @@ all [Variable::@container.name == "Implies"].@referrers.@file not contains "Beco
 
 # ---- CheckOver
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "CheckOver"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "CheckOver.mo"
 [TraceLink::@file == "CheckOver.trace", kind == "MODEL_TO_CLASS"].modelica.name == "CheckOver"
-[TraceLink::@file == "CheckOver.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "CheckOver.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "CheckOver.trace", kind == "UNSUPPORTED"] == 0
@@ -120,10 +120,10 @@ all [Variable::@container.name == "Implies"].@referrers.@file not contains "Chec
 
 # ---- CountInside
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "CountInside"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "CountInside.mo"
 [TraceLink::@file == "CountInside.trace", kind == "MODEL_TO_CLASS"].modelica.name == "CountInside"
-[TraceLink::@file == "CountInside.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "CountInside.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "CountInside.trace", kind == "UNSUPPORTED"] == 0
@@ -176,10 +176,10 @@ all [Variable::@container.name == "Implies"].@referrers.@file not contains "Coun
 
 # ---- Implies
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "Implies"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "Implies.mo"
 [TraceLink::@file == "Implies.trace", kind == "MODEL_TO_CLASS"].modelica.name == "Implies"
-[TraceLink::@file == "Implies.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "Implies.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "Implies.trace", kind == "UNSUPPORTED"] == 0

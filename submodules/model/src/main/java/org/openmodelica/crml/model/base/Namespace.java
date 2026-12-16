@@ -20,15 +20,17 @@ public interface Namespace extends CrmlObject {
 
     /**
      * The members declared directly in this namespace, in declaration order.
-     * Implemented per type in {@code crml.xcore}.
+     * A derived feature of {@code Namespace} in {@code crml.xcore}; see
+     * {@link NamespaceSupport#ownedMembers(Namespace)}.
      */
     EList<NamedEntity> getOwnedMembers();
 
     /**
      * The namespaces this one inherits members from, in declaration order:
      * the superclasses of a class, the libraries and models a root depends
-     * on. A dependency that is not bound is left out. Implemented per type
-     * in {@code crml.xcore}.
+     * on. A dependency that is not bound is left out. A derived feature of
+     * {@code Namespace} in {@code crml.xcore}; see
+     * {@link NamespaceSupport#baseNamespaces(Namespace)}.
      */
     EList<Namespace> getBaseNamespaces();
 

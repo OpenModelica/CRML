@@ -1,0 +1,11 @@
+// -------------------------------------------------------------------------
+// Paths: the first segment does not resolve. Only it is reported, not nocav.
+// -------------------------------------------------------------------------
+
+model Path2 is {
+    class Pump is { Boolean nocav is external; };
+    class CoolingSystem is {
+        Pump main;
+        Boolean ok is mian.nocav;
+    };
+};

@@ -35,7 +35,7 @@ public final class UnaryOperatorTransformer implements Modelica {
 
     public Expression transform(TransformationContext ctx, UnaryOperator op) {
         Expression operand = transformer.values().transform(ctx, op.getValue());
-        BuiltinType t = op.getValue().inferType().getBuiltinType();
+        BuiltinType t = op.getValue().getInferredType().getBuiltinType();
         return apply(ctx, op, operand, t);
     }
 
@@ -98,7 +98,7 @@ public final class UnaryOperatorTransformer implements Modelica {
                 // variable reaches the generator carrying only its element type
                 // ("Real {} S" arrives as a Real), so the two cannot be told
                 // apart here beyond "this is not a clock".
-                if (!isClockOrUnknown(op.getValue().inferType().getBuiltinType())) {
+                if (!isClockOrUnknown(op.getValue().getInferredType().getBuiltinType())) {
                     throw CRMLCompilerException.unsupported(Diagnostics.libraryGap("UnaryOperator.CARD",
                         "card over anything but a Clock - set cardinality - has no implementation "
                         + "in CRMLtoModelica.mo", op));
@@ -124,7 +124,7 @@ public final class UnaryOperatorTransformer implements Modelica {
             BuiltinUnaryOperatorKind opType, Expression operand, String blockType, String prefix) {
         // Both blocks take a CRMLClock and nothing else: "card S" over a set of
         // Reals must be rejected, not quietly wired to CardClock.
-        BuiltinType t = op.getValue().inferType().getBuiltinType();
+        BuiltinType t = op.getValue().getInferredType().getBuiltinType();
         if (!isClockOrUnknown(t)) {
             throw CRMLCompilerException.unsupported(Diagnostics.incompatibleTypes(opType, t, op));
         }

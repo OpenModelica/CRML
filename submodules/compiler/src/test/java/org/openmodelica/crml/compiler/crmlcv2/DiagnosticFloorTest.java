@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -181,17 +180,14 @@ public class DiagnosticFloorTest {
         category.setName("C");
         model.getOperators().add(category);
 
-        org.openmodelica.crml.model.metamodel.LibraryDependency dependency = F.createLibraryDependency();
-        model.getSuperlibs().add(dependency);
-
         TranslationResult result = new OMCv2().translateModel(model);
 
         Set<String> kinds = new HashSet<String>();
         for (Diagnostic diagnostic : result.diagnostics()) {
             kinds.add(diagnostic.constructKind());
         }
-        assertTrue(kinds.containsAll(Arrays.asList("Operator.Category", "Library.superlibs")), kinds.toString());
-        assertEquals(2, countOccurrences(result.text(), "// "), result.text());
+        assertTrue(kinds.contains("Operator.Category"), kinds.toString());
+        assertEquals(1, countOccurrences(result.text(), "// "), result.text());
     }
 
     /** A hole in one declaration must not cost the declarations around it. */

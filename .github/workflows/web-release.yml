@@ -14,16 +14,24 @@ jobs:
   release:
 
     runs-on: ubuntu-latest
+    # A translator that hangs fails the release instead of running for
+    # GitHub's default of 6 hours.
+    timeout-minutes: 20
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-java@v4
+    - uses: actions/checkout@v7
+    - uses: actions/setup-java@v6
       with:
           distribution: 'temurin'
           java-version: '17'
-    - uses: actions/setup-node@v4
+          # Gradle's dependencies and wrapper, kept between runs: Maven Central
+          # rate-limits (429) runners that download everything on every run.
+          cache: 'gradle'
+    - uses: actions/setup-node@v7
       with:
-          node-version: '22'
+          # Not 22: its V8 does not exit after loading crml.wasm, for minutes
+          # after the comparison has finished.
+          node-version: '24'
 
     - name: build the crml-compiler for web browsers
       run: ./gradlew :web:web

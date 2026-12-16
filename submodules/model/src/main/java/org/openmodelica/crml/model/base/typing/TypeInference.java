@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.eclipse.emf.ecore.EObject;
+import org.openmodelica.crml.model.base.PathSupport;
 import org.openmodelica.crml.model.base.typing.operators.BinaryRule;
 import org.openmodelica.crml.model.base.typing.operators.UnaryRule;
 import org.openmodelica.crml.model.base.typing.operators.binary.BinaryOperatorTyping;
@@ -27,16 +28,20 @@ import org.openmodelica.crml.model.metamodel.RealConstant;
 import org.openmodelica.crml.model.metamodel.ScatteredValue;
 import org.openmodelica.crml.model.metamodel.StringConstant;
 import org.openmodelica.crml.model.metamodel.TimeValue;
+import org.openmodelica.crml.model.metamodel.Type;
 import org.openmodelica.crml.model.metamodel.TypeReference;
 import org.openmodelica.crml.model.metamodel.UnaryOperator;
+import org.openmodelica.crml.model.metamodel.UnitCast;
+import org.openmodelica.crml.model.metamodel.UserTypereference;
 import org.openmodelica.crml.model.metamodel.Value;
 import org.openmodelica.crml.model.metamodel.Variable;
 import org.openmodelica.crml.model.metamodel.VariableReference;
 import org.openmodelica.crml.model.metamodel.util.CRMLSwitch;
 
 /**
- * The implementation of {@code Value.inferType()}, {@code TypeReference.toType()}
- * and {@code Variable.declaredType()} of {@code crml.xcore}.
+ * Computes the derived features {@code Value.inferredType},
+ * {@code TypeReference.valueType} and {@code Variable.declaredType} of
+ * {@code crml.xcore}.
  *
  * <p>Inference is bottom-up and grounded in what the model states: the kind
  * of a constant, the declared domain of a variable, the declared result type
@@ -76,8 +81,8 @@ public final class TypeInference extends CRMLSwitch<ValueType> {
 
     /**
      * The type a type reference names, as a single value; {@link ValueType#UNKNOWN}
-     * for null, for a cycle of indirect references, and for a user-defined type,
-     * which is not supported yet.
+     * for null, for a cycle of indirect references, and for a class, which is
+     * not supported yet. A user-defined {@code Type} is a {@code Real}.
      */
     public static ValueType toType(TypeReference reference) {
         Set<TypeReference> seen = new HashSet<>();
@@ -90,6 +95,12 @@ public final class TypeInference extends CRMLSwitch<ValueType> {
         }
         if (current instanceof BuiltinTypeReference) {
             return ValueType.of(((BuiltinTypeReference) current).getBuiltinType());
+        }
+        // A user-defined type is a Real with a unit; the unit is inferred
+        // separately (UnitInference).
+        if (current instanceof UserTypereference
+                && ((UserTypereference) current).getDomain() instanceof Type) {
+            return ValueType.of(BuiltinType.REAL);
         }
         // A UserTypereference to a Class becomes a class base type here once
         // complex types are supported.
@@ -151,9 +162,41 @@ public final class TypeInference extends CRMLSwitch<ValueType> {
         return ValueType.of(BuiltinType.REAL);
     }
 
+    /**
+     * A single name: the declared type of its variable. A path
+     * ({@code a.b.c}): the declared type of its last member, as a set if any
+     * segment is declared as a set (PATH_ACCESS_SPEC.md, sections 5.2 and 8.2);
+     * {@link ValueType#UNKNOWN} if a link on the way is not set, or if the
+     * last member's type is unknown (e.g. it is an object).
+     */
     @Override
     public ValueType caseVariableReference(VariableReference object) {
-        return declaredType(object.getVariable());
+        if (object.getNext() == null) {
+            return declaredType(object.getVariable());
+        }
+        Variable last = PathSupport.lastVariable(object);
+        if (last == null) {
+            return ValueType.UNKNOWN;
+        }
+        ValueType member = toType(last.getDomain());
+        if (member.isUnknown()) {
+            return ValueType.UNKNOWN;
+        }
+        return PathSupport.setValued(object) ? member.asSet() : member;
+    }
+
+    /**
+     * A number or a numeric expression with a unit written after it is a
+     * {@code Real}, as a user-defined type is; anything else with a unit is
+     * ill-typed.
+     */
+    @Override
+    public ValueType caseUnitCast(UnitCast object) {
+        ValueType value = infer(object.getValue());
+        if (value.isSingle() && isNumber(value.getBase())) {
+            return ValueType.of(BuiltinType.REAL);
+        }
+        return ValueType.UNKNOWN;
     }
 
     @Override

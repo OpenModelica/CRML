@@ -17,12 +17,15 @@ import org.eclipse.emf.ecore.resource.Resource;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.OMCv2;
 import org.openmodelica.crml.compiler.crmlcv2.TranslationResult;
+import org.openmodelica.crml.compiler.externals.ExternalsExtractor;
+import org.openmodelica.crml.compiler.externals.ExternalsJson;
 import org.openmodelica.crml.language.pretty.PrettyPrint;
 import org.openmodelica.crml.language.util.Parser;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.language.workspace.SourcePosition;
+import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Model;
 
 /** A file to compile, the file its Modelica is written to, and the compilation itself. */
@@ -92,7 +95,11 @@ final class Job {
     static List<Job> prepare(Path input, List<Path> sources, Path outputDirectory) {
         List<Job> jobs = new ArrayList<>(sources.size());
         for (Path source : sources) {
-            Path relative = source.equals(input) ? source.getFileName() : input.relativize(source);
+            // A file given directly gets a directory of its own, <name>/<name>.mo, as
+            // with the legacy compiler: OMEdit reads the result from there.
+            Path relative = source.equals(input)
+                    ? source.getFileName().resolveSibling(stem(source)).resolve(source.getFileName())
+                    : input.relativize(source);
             jobs.add(new Job(source, outputDirectory.resolve(moName(relative))));
         }
         return jobs;
@@ -100,11 +107,16 @@ final class Job {
 
     /** {@code a/b/Name.crml} to {@code a/b/Name.mo}. */
     private static Path moName(Path crml) {
+        return crml.resolveSibling(stem(crml) + ".mo");
+    }
+
+    /** {@code a/b/Name.crml} to {@code Name}; a name without the extension is kept whole. */
+    private static String stem(Path crml) {
         String name = crml.getFileName().toString();
         if (name.endsWith(CRML_EXTENSION)) {
             name = name.substring(0, name.length() - CRML_EXTENSION.length());
         }
-        return crml.resolveSibling(name + ".mo");
+        return name;
     }
 
     /**
@@ -112,8 +124,9 @@ final class Job {
      * {@link #target}. Problems are printed on {@code err}, prefixed with the
      * source file; the --print-* sections go to {@code out}. A translation
      * with errors is still written, so it can be inspected, but fails. A model
-     * with errors before translation (syntax, building, linking, operator
-     * calls) is not translated.
+     * with errors before translation (syntax, building, operator calls, or
+     * found by validation: unresolved references, the CRML rules, missing
+     * dependencies) is not translated. Warnings are printed and do not fail.
      */
     Outcome compile(CRMLCompilerConfig config, PrintStream out, PrintStream err) {
         try {
@@ -124,15 +137,23 @@ final class Job {
             if (config.printAst() && parsed != null && parsed.ast() != null) {
                 section(out, "AST", parsed.toPrettyTree());
             }
-            if (resource.getState() == CrmlResource.State.SYNTAX_ERRORS) {
-                reportAll(err, resource.getErrors(), config.stacktrace());
+            if (parsed != null && parsed.syntax().hasErrors()) {
+                reportAll(err, resource.getDiagnostics(), config.stacktrace());
                 return Outcome.FAILED;
             }
 
             EObject root = buildObjectModel(workspace, resource, config.printDom(), out);
-            if (!resource.getErrors().isEmpty()) {
-                reportAll(err, resource.getErrors(), config.stacktrace());
+            // Resolving checked the CRML rules; validating adds the constraints of EMF.
+            workspace.validate(resource);
+            reportAll(err, resource.getDiagnostics(), config.stacktrace());
+            if (!resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR).isEmpty()) {
                 return Outcome.FAILED;
+            }
+
+            // Before the translation, so that a model translated with errors
+            // still has its externals file, as with the legacy compiler.
+            if (config.externalsJson() && root instanceof Library) {
+                writeExternals((Library) root, config.verbose() ? out : null);
             }
 
             if (!(root instanceof Model)) {
@@ -186,6 +207,26 @@ final class Job {
         return resource.getRoot();
     }
 
+    /**
+     * Writes {@code <name>_externals.json} next to {@link #target}.
+     *
+     * @param out where to name the file written, or null
+     */
+    private void writeExternals(Library root, PrintStream out) throws IOException {
+        String moName = target.getFileName().toString();
+        String name = moName.endsWith(".mo") ? moName.substring(0, moName.length() - ".mo".length()) : moName;
+        Path file = target.resolveSibling(name + ExternalsJson.FILE_SUFFIX);
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        String json = ExternalsJson.write(ExternalsExtractor.extract(root, source.getFileName().toString()));
+        Files.write(file, json.getBytes(StandardCharsets.UTF_8));
+        if (out != null) {
+            out.println(source + " -> " + file);
+        }
+    }
+
     private void write(String modelica, String within) throws IOException {
         Path parent = target.toAbsolutePath().getParent();
         if (parent != null) {
@@ -222,17 +263,15 @@ final class Job {
 
     /**
      * Prints the diagnostics of the CRML front end, one per line as
-     * {@code file:line:column: ERROR KIND: message}, and with {@code stacktrace}
-     * the exception behind each one that has one.
+     * {@code file:line:column: SEVERITY KIND: message}, and with
+     * {@code stacktrace} the exception behind each one that has one.
      */
-    private void reportAll(PrintStream err, List<Resource.Diagnostic> diagnostics, boolean stacktrace) {
-        for (Resource.Diagnostic diagnostic : diagnostics) {
-            String kind = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getKind() + ": " : "";
-            err.println(source + ":" + diagnostic.getLine() + ":" + diagnostic.getColumn() + ": ERROR "
-                    + kind + diagnostic.getMessage());
-            Throwable cause = diagnostic instanceof CrmlDiagnostic ? ((CrmlDiagnostic) diagnostic).getCause() : null;
-            if (stacktrace && cause != null) {
-                cause.printStackTrace(err);
+    private void reportAll(PrintStream err, List<CrmlDiagnostic> diagnostics, boolean stacktrace) {
+        for (CrmlDiagnostic diagnostic : diagnostics) {
+            err.println(source + ":" + diagnostic.getLine() + ":" + diagnostic.getColumn() + ": "
+                    + diagnostic.getSeverity() + " " + diagnostic.getKind() + ": " + diagnostic.getMessage());
+            if (stacktrace && diagnostic.getCause() != null) {
+                diagnostic.getCause().printStackTrace(err);
             }
         }
     }

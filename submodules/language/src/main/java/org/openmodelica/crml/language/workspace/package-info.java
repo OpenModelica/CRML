@@ -10,21 +10,31 @@
  *
  * <p>Pipeline:
  * <ol>
- * <li><b>Per file</b> ({@link org.openmodelica.crml.language.workspace.CrmlResource#load}):
+ * <li><b>Per file</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#put},
+ *     {@link org.openmodelica.crml.language.workspace.CrmlWorkspace#load(java.nio.file.Path)}):
  *     parse, read the {@link org.openmodelica.crml.language.workspace.RootHeader header},
  *     build the DOM and its {@link org.openmodelica.crml.language.workspace.SourceMap source map}.
  *     No linking. A file with syntax or build errors gets a partial DOM: what
- *     could be built from the text the parser recovered.</li>
- * <li><b>Per run</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#resolve()}):
- *     index the roots by declared name, bind the dependencies, order the roots
- *     dependencies-first, then link, resolve operator calls and lift, root by root.</li>
+ *     could be built from the text the parser recovered. Putting the text a
+ *     file already has does nothing; a changed or removed file has the files
+ *     that depend on it rebuilt from their parse trees.</li>
+ * <li><b>Resolution</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#resolve()},
+ *     or {@link org.openmodelica.crml.language.workspace.CrmlWorkspace#resolve(org.eclipse.emf.common.util.URI)}
+ *     for one file and its dependencies): bind the dependencies through the
+ *     {@link org.openmodelica.crml.language.workspace.RootIndex index}, order the
+ *     roots dependencies-first, then link, resolve operator calls and lift,
+ *     root by root, and finally record what the CRML rules find (unresolved
+ *     references included) and the dependency problems. What one file got is
+ *     installed in it as its {@link org.openmodelica.crml.language.workspace.Analysis}.</li>
  * <li><b>Validation</b> ({@link org.openmodelica.crml.language.workspace.CrmlWorkspace#validate}):
- *     EMF validation plus the errors collected on the resources. Dependency
- *     problems (missing, cycle, library on a model, broken dependency) are
- *     validation errors, not exceptions.</li>
+ *     the same findings plus EMF's own constraints. Dependency problems
+ *     (missing, cycle, library on a model, broken dependency) are validation
+ *     errors, not exceptions.</li>
  * </ol>
  *
- * <p>Status: skeleton. Loading and indexing are wired up; dependency binding,
- * cross-resource scoping and operator-call resolution are TODO.
+ * <p>Every problem of a file, whoever reported it, is in
+ * {@link org.openmodelica.crml.language.workspace.CrmlResource#getDiagnostics()}:
+ * those of loading, then those of its analysis. Translation problems are in
+ * the result of the translation, not in the file.
  */
 package org.openmodelica.crml.language.workspace;

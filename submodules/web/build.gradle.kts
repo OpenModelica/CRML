@@ -56,7 +56,8 @@ sourceSets {
             include("crml/web/**", "org/apache/logging/log4j/**", "org/teavm/classlib/**",
                     "org/eclipse/core/runtime/**", "org/osgi/framework/**", "org/openmodelica/crml/language/**",
                     "crml/language/grammar/**",
-                    "org/openmodelica/crml/compiler/crmlcv2/**")
+                    "org/openmodelica/crml/compiler/crmlcv2/**",
+                    "org/openmodelica/crml/compiler/externals/**")
         }
     }
 }

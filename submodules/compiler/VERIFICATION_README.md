@@ -164,9 +164,8 @@ sequenceDiagram
   src/<Name>/*.mo                    the harness, if there is one
   CRML/                              the CRML library, if there is a harness
   *_ref.mat, *_res.mat               the reference and the simulation result
-  check.mos, simulate.mos, reference.mos,
-  result-names.mos, reference-names.mos,
-  result-signals.mos, reference-signals.mos
+  CRMLVerification.mo                the comparison functions verify.mos uses
+  check.mos, simulate.mos, reference.mos, verify.mos
                                      every script omc ran, each with its .log
   summary.txt                        every output, how it was compared, its status
   ```
@@ -179,15 +178,20 @@ Each output gets one status:
 | `DIFFERS` | Not equal. The detail column shows the first difference. | yes |
 | `MISSING` | The reference records it, but the simulation result doesn't have the signal. This is a compiler or library error. | yes |
 | `DROPPED` | The translation produced no component for this variable or class member, or for the instance that contains it. | yes |
-| `NOT_IN_REFERENCE` | The reference doesn't record it: neither the alias file, the same name, nor a convention finds it. The detail says what was looked for. | no |
+| `NOT_IN_REFERENCE` | The reference doesn't record it: neither under the name its alias gives, nor under the same name. The detail says what was looked for. | no |
 | `NO_RULE` | Its type has no comparison defined, such as Periods. | no |
 | `INPUT` | An external, bound by the harness. | no |
 
 Boolean values appear as `Boolean4` ordinals: 1 = undefined, 2 = undecided, 3 = false,
-4 = true. To read one value at a given time, put this in a `.mos` file in the case directory
-and run `omc probe.mos` there:
+4 = true. To repeat the comparison, run `omc verify.mos` in the case directory: it prints
+one `@@CHECK` line per compared signal. To compare one signal by hand, or to read one value
+at a given time, put this in a `.mos` file in the case directory and run `omc probe.mos` there:
 
 ```
+loadFile("CRMLVerification.mo");
+actual := readSimulationResult("<Name>_res.mat", {time, b1});
+expected := readSimulationResult("<Name>_ref.mat", {time, b1});
+print(CRMLVerification.steps(actual, expected, 1e-3) + "\n");
 print(String(val(b1, 0.5, "<Name>_res.mat")) + " vs " + String(val(b1, 0.5, "<Name>_ref.mat")) + "\n");
 ```
 
@@ -204,9 +208,9 @@ compared by what they mean, not by name. Comparing one output takes five steps:
 flowchart LR
     O["<b>Outputs</b><br/>the model's<br/>CRML variables"]
     G["<b>Contract</b><br/>the signals the<br/>compiler generates"]
-    F["<b>ReferenceResolver</b><br/>their counterparts<br/>in the reference"]
-    D["<b>Encoding</b><br/>decode both into<br/>a canonical form"]
-    C["<b>Series</b><br/>compare the<br/>canonical forms"]
+    F["<b>Aliases</b><br/>their counterparts<br/>in the reference"]
+    D["<b>Encoding</b><br/>convert either<br/>if it needs it"]
+    C["<b>CRMLVerification</b><br/>compare as steps<br/>or as a trajectory"]
     S(["status"])
     O --> G --> F --> D --> C --> S
 ```
@@ -232,7 +236,7 @@ are fixed, so a listed signal that the result doesn't have is `MISSING`:
 | Type | Generated signal | Encoding |
 |---|---|---|
 | Real | `x` | `REAL` |
-| Boolean, Requirement | `x` | `BOOLEAN4` |
+| Boolean, Requirement | `x` (a Boolean4) | `VALUE` |
 | Integer, String | `x` | `VALUE` |
 | Clock | `c.out` | `PULSES` |
 | Period | `P.is_open`; `P.isLeft/RightBoundaryIncluded` if the reference has them | `VALUE` |
@@ -242,78 +246,98 @@ Everything else in those records is implementation detail and is not compared: a
 counter and tick buffer, a period's start and close events, and a time locator's slots and
 index. Periods (plural) have no comparison rule yet (`NO_RULE`).
 
-### 3. Where the reference has it: `ReferenceResolver`
+### 3. Where the reference has it: `Aliases`
 
-The reference is a hand-written model, so its names vary. For each generated signal, the
-resolver takes the first rule that finds a counterpart:
+The reference is a hand-written model, so its names vary. The counterpart of a generated
+signal is the one its alias gives, if the reference's alias file has an entry for it, and
+otherwise the signal of the same name, with the same encoding. Java never opens a result
+file: the comparison script checks that the reference records the counterpart.
 
 *Figure 5. Finding the reference's counterpart of one generated signal.*
 
 ```mermaid
 flowchart TD
     G["generated signal,<br/>e.g. c1.out (PULSES)"] --> A{"alias file<br/>has an entry?"}
-    A -->|yes| AU["use the alias.<br/>A wrong alias throws,<br/>it is never a fallback"]
-    A -->|no| N{"reference records<br/>the same name?"}
-    N -->|yes| NU["use it,<br/>same encoding"]
-    N -->|no| R{"a Conventions<br/>rule matches?"}
-    R -->|yes| RU["use the rule's<br/>signal and encoding"]
-    R -->|no| X["NOT_IN_REFERENCE<br/>(or skipped, for an optional<br/>Period boundary flag)"]
+    A -->|yes| AU["the alias's signal<br/>and encoding"]
+    A -->|no| NU["the same name,<br/>same encoding"]
+    AU --> R{"reference<br/>records it?"}
+    NU --> R
+    R -->|yes| C["compare"]
+    R -->|"no, alias"| T["throws: a wrong alias<br/>is never a fallback"]
+    R -->|"no, same name"| X["NOT_IN_REFERENCE<br/>(or skipped, for an optional<br/>Period boundary flag)"]
 ```
 
-A **convention** is a known way the `CRML` library records a value, as a member of the
-output's own component:
-
-| Rule | Applies to | Reference signal | Encoding |
-|---|---|---|---|
-| block output | a Boolean `x` | `x.y` (a `BooleanTable` or `BooleanConstant` named `x`) | `BOOLEAN` |
-| time locator | a Period `P` | `P.timePeriod` (a `TimeLocatorConnector` named `P`) | `VALUE` |
-
-A convention may only match `<output>.<member>`, where the meaning of the member is fixed by
-the component's type in the `CRML` library. All conventions assume one thing: that the
-component named after a CRML variable *is* that variable. Anything else needs an alias, with
-the reason written down. In particular, there is no convention for a clock kept as a
-synchronous Modelica `Clock`. Its ticks are recorded only in the `activationCount` of a
-partition named `_Clocks.BaseClock_<n>`, so it needs an alias (see [Alias files](#alias-files)).
+Every other name needs an alias, with the reason written down. The usual ones are a Boolean
+`x` that the reference gives by a `BooleanTable` or `BooleanConstant` block named `x` (`x.y`,
+`BOOLEAN`), a Period `P` given as a time locator (`P.timePeriod`, `VALUE`), and a clock kept
+as a synchronous Modelica `Clock`, whose ticks are recorded only in the `activationCount` of
+a partition named `_Clocks.BaseClock_<n>` (see [Alias files](#alias-files)).
 
 `summary.txt` shows how each reference signal was found, e.g.
 `c1.out ~ _Clocks.BaseClock_0.SubClock_1.activationCount (COUNTER, alias)`. A signal found
 under its own name is shown by that name alone.
 
-### 4. Decoding: `Encoding`
+### 4. Converting: `Encoding`
 
-An encoding says how a signal represents its value. Each encoding decodes into one of three
-canonical forms, and two signals can be compared only if they decode into the same form. For
-example, a clock recorded as pulses compares with a clock recorded as a counter:
+An encoding says how a signal represents its value. Two signals can be compared only if their
+encodings have the same form. The comparison is `steps` or `trajectory`, and a signal that
+represents its value differently is converted first. For example, a clock recorded as pulses
+is converted to a count and compared with a clock recorded as a counter:
 
-*Figure 6. Encodings, and the canonical forms they decode into.*
+*Figure 6. Encodings, the conversions they need, and the comparison of their form.*
 
 ```mermaid
 flowchart LR
-    VALUE["VALUE<br/>a discrete value as it is"] --> STEPS
-    BOOLEAN4["BOOLEAN4<br/>Boolean4, 1 to 4"] --> STEPS
-    BOOLEAN["BOOLEAN<br/>0/1, read as false4/true4"] --> STEPS
-    PULSES["PULSES<br/>true4 for an instant per tick"] --> TICKS
-    COUNTER["COUNTER<br/>ticks so far"] --> TICKS
+    VALUE["VALUE<br/>a discrete value as it is:<br/>Integer, Boolean4, flag, time"] --> STEPS
+    BOOLEAN["BOOLEAN<br/>0/1"] -->|Compat.booleanToBoolean4| STEPS
+    PULSES["PULSES<br/>true4 for an instant per tick"] -->|Compat.pulsesToCount| STEPS
+    COUNTER["COUNTER<br/>ticks so far"] --> STEPS
     REAL["REAL<br/>a continuous signal"] --> TRAJ
 
     STEPS(["<b>steps</b><br/>values, and when they change"])
-    TICKS(["<b>ticks</b><br/>tick count over time"])
     TRAJ(["<b>trajectory</b><br/>values over time"])
 ```
 
-### 5. Comparing: `Series`
+Pulses and counters are both ticks, so they compare with each other but not with a value.
+`Comparison.call` writes the comparison and the conversions of each check into `verify.mos`:
 
-Both result files are read into Java through omc (`readSimulationResult`), and compared in
-Java:
+```
+print("@@CHECK 3 " + CRMLVerification.steps(
+  CRMLVerification.Compat.pulsesToCount(readSimulationResult("Case_res.mat", {time, b_ticks})),
+  readSimulationResult("Case_ref.mat", {time, b_ticks}), 0.0014) + "\n");
+```
 
-- **Steps** and **ticks** must take the same values, changing at the same instants within
+The statements of a check read no script variable: file names and tolerance are literals and
+the verdict is printed at once. In omc 1.28 each read of a script variable costs a few
+milliseconds (it tries to load a library of that name and copies the whole value), which made
+`verify.mos` about twice as slow as with 1.27.2 when each check stored its signals and
+verdict in variables.
+
+### 5. Comparing: `CRMLVerification`
+
+One omc script, `verify.mos`, compares every pair with the functions of `CRMLVerification.mo`
+(in `src/test/resources`, next to the Java package, and copied into each case directory). For
+each pair it checks that the reference and the result record their signals, reads both
+(`readSimulationResult`), converts either if it needs it, and compares them. The comparison
+gives `MATCH`, or `DIFFERS` with the first difference:
+
+- **Steps** must take the same values, changing at the same instants within
   1e-4 × max(1, stop time). Changes closer together than that count as one change, so
   zero-width pulses and the before/after samples at an event don't matter.
 - A **trajectory** is compared at each of the reference's time points, with the result
   interpolated. The values must agree within 1e-3 of the reference's range. Points at a
   discontinuity are skipped.
 
-*Figure 7. How one output gets its status (`Verifier.classify`, then the comparison).*
+`CRMLVerification.mo` is laid out by what each part is for:
+
+| Part | Holds |
+|---|---|
+| top level | the comparisons `steps` and `trajectory`, and `contains`, which the script uses to check a name |
+| `Compat` | conversions of a signal recorded in another representation: `booleanToBoolean4`, `pulsesToCount` |
+| `Log` | text: the verdict, and steps and numbers as the messages show them |
+| `protected` | how the comparisons work: normalising steps, interpolating, finding discontinuities. omc does not enforce `protected` in scripts, so it marks what is internal rather than hiding it |
+
+*Figure 7. How one output gets its status (`Verifier.result`, from the verdicts of `verify.mos`).*
 
 ```mermaid
 flowchart TD
@@ -327,7 +351,7 @@ flowchart TD
     DR -->|yes| DROPPED
     DR -->|no| M{"result has every<br/>generated signal?"}
     M -->|no| MISSING
-    M -->|yes| C{"canonical forms equal?"}
+    M -->|yes| C{"equal, as steps or<br/>as a trajectory?"}
     C -->|yes| MATCH
     C -->|no| DIFFERS
 ```
@@ -343,11 +367,11 @@ and `#` starts a comment:
 ```
 # generated signal   reference signal                                  encoding
 c1.out               _Clocks.BaseClock_0.SubClock_1.activationCount    COUNTER
-phi1                 and4_1.y                                          BOOLEAN4
+phi1                 and4_1.y                                          VALUE
 ```
 
 - Write the generated signal as it appears in the "compared as" column of `summary.txt`.
-- The encoding must decode into the same canonical form as the generated signal's.
+- The encoding must have the same form as the generated signal's (Figure 6).
 - **Write down why the alias is right**, in a comment. Derive it from the reference model's
   connections, not from the compiler's output. An alias that is written to make a test pass
   hides the very bugs these tests exist to find.
@@ -355,6 +379,8 @@ phi1                 and4_1.y                                          BOOLEAN4
   the file and line. That happens for a line that doesn't parse, an unknown encoding, a second
   alias for the same signal, a reference signal that the reference doesn't record, an encoding
   that can't be compared, and an alias for a signal that the compiled model doesn't generate.
+- A name that differs only by a member (`x.y` for `x`) still needs an alias. There are no
+  rules that guess one.
 
 **Finding a clock's partition.** Use what the result file records about each partition:
 
@@ -471,8 +497,7 @@ sequenceDiagram
 
 ### Stage III: Verification
 
-`Verifier.verify(case, translation, simulation)` implements Figure 4 with at most four omc calls,
-two for each result file:
+`Verifier.verify(case, translation, simulation)` implements Figure 4 with one omc call:
 
 *Figure 10. Verification.*
 
@@ -481,33 +506,31 @@ sequenceDiagram
     autonumber
     participant E as Evaluator
     participant V as Verifier
-    participant SG as Signals
-    participant X as omc
-    participant RR as ReferenceResolver
+    participant AL as Aliases
     participant OB as Observation
-    participant EN as Encoding / Series
+    participant CO as Comparison
+    participant X as omc
 
     E->>V: verify(case, translation, simulation)
-    V->>SG: names(result), names(reference)
-    SG->>X: readSimulationResultVars × 2
-    V->>RR: of(reference, its names), loads the alias file
+    V->>AL: load(alias file)
     loop each output (Outputs.of)
-        V->>OB: of(output, result names, resolver)
-        OB->>OB: Contract.of(output), then resolver.locate per signal
-        OB-->>V: checks, or why it cannot be compared
+        V->>OB: of(output, aliases)
+        OB->>OB: Contract.of(output), then aliases.locate per signal
+        OB-->>V: checks
     end
-    V->>RR: checkAllAliasesUsed()
-    V->>SG: read(result, signals), read(reference, signals)
-    SG->>X: readSimulationResult, printed
-    loop each check
-        V->>EN: decode both, then difference
+    V->>AL: checkAllUsed()
+    V->>CO: run(result, reference, tolerance, checks)
+    CO->>X: verify.mos: per check, names recorded?<br/>readSimulationResult × 2, CRMLVerification.compare
+    X-->>CO: one @@CHECK verdict per check
+    loop each output
+        V->>V: result(output, its verdicts)
     end
     V-->>E: VerificationResult
 ```
 
 `Observation` pairs each generated signal (`Binding`: a signal with its encoding) with its
 counterpart in the reference. `VerificationResult` holds one `OutputResult` per output, plus
-every omc run, for the report.
+the omc run, for the report.
 
 ### Packages
 
@@ -534,12 +557,12 @@ flowchart TB
     end
 
     subgraph iii["engine.verification — III"]
-        VE["Verifier · Outputs · Observation<br/>Contract · Signals<br/>OutputResult · VerificationResult"]
+        VE["Verifier · Outputs · Observation<br/>Contract · Comparison<br/>OutputResult · VerificationResult"]
         subgraph ref["reference"]
-            RE["ReferenceResolver<br/>Aliases · Conventions"]
+            RE["Aliases"]
         end
         subgraph sig["signal"]
-            SI["Encoding · Binding · Series"]
+            SI["Encoding · Binding"]
         end
         VE --> RE --> SI
         VE --> SI
@@ -560,8 +583,8 @@ flowchart TB
 
 All packages are under `org.openmodelica.crml.compiler.crmlcv2.verification`, in
 `submodules/compiler/src/test/java`. The report wrappers, including `OutputsWrapper`, and
-`CrmlFrontEnd` are in `org.openmodelica.crml.compiler.util`. Unit tests of the engine itself
-are `DiscoveryTest` and `SeriesTest`.
+`CrmlFrontEnd` are in `org.openmodelica.crml.compiler.util`. Tests of the engine itself are
+`DiscoveryTest` and `ComparisonTest`, which needs omc and so runs with `verificationTest`.
 
 ## Extending it
 
@@ -570,10 +593,10 @@ are `DiscoveryTest` and `SeriesTest`.
 | **Add a test model** | Put `<Name>.crml` (or `<Name>_no_ext.crml`) in the suite's `testModels` folder. Add a harness and a reference to take it further (Figure 2). |
 | **Add a suite** | Subclass `MonitorTest` as `Verification<Suite>`. Implement `level()` (null means as far as the fixtures allow) and a static `cases()` that returns `CaseDiscovery.discover("<suite>")`. If its models use libraries, use `discover(suite, Collections.singletonList(CaseDiscovery.LIBRARIES))`. See `VerificationETL`. |
 | **Change when a case passes** | Override a callback of `MonitorTest` in the suite. |
-| **Map a reference name** | For one reference, add an alias (see [Alias files](#alias-files)). For a pattern that is fixed by a `CRML` library type, add a rule to `Conventions.RULES`. The rule must match only `<output>.<member>`. |
-| **Support a new representation** | Add an `Encoding` that decodes into an existing form. That is one new decoder, not one new comparison for each pair of representations. |
+| **Map a reference name** | Add an alias to the reference's alias file (see [Alias files](#alias-files)). |
+| **Support a new representation** | Add an `Encoding` of an existing form, a conversion function to `CRMLVerification.Compat`, and its case to `Comparison.converted`. That is one new conversion, not one new comparison for each pair of representations. |
 | **Follow a change to the compiler's generated names or records** | Update `Contract`. Until you do, the verification suites will report `MISSING`, and that is on purpose. |
-| **Compare Periods (plural)** | Give the type a kind in `Outputs`, an entry in `Contract`, and conventions or aliases for the references. |
+| **Compare Periods (plural)** | Give the type a kind in `Outputs`, an entry in `Contract`, and aliases for the references. |
 
 ## Design decisions
 
@@ -591,11 +614,13 @@ are `DiscoveryTest` and `SeriesTest`.
   2.3 s with it, which only harness cases load. That adds up to about a minute on a full run.
   If it ever matters, the engine can run check and simulate as one script without changing
   the callbacks.
-- **Comparison happens in Java, not omc.** Signals are *printed* by omc rather than exported
-  to CSV, because a constant output is stored as a parameter, and omc exports parameters only
-  to `.mat`, which Java can't read.
-- **The compiled model is never searched.** A generated name that doesn't match `Contract` is
-  a compiler error, not something to look for under another name. Only the hand-written
-  reference is searched, and only in the documented order (Figure 5).
+- **Comparison happens in omc, not Java.** The signals stay in omc: printing every point
+  for Java to compare was the slowest part of a case. The script runs on its own in the case
+  directory, so a comparison can be repeated and inspected there, next to the result files.
+  Java only names the signals and reads one verdict per signal.
+- **Nothing is searched.** A generated name that doesn't match `Contract` is a compiler
+  error, not something to look for under another name. The reference's counterpart is the
+  name its alias gives, or the same name (Figure 5); no rule guesses one, so every mapping
+  is written down with its reason.
 - **A case with a reference is always simulated over the reference's interval**, even when
   the suite stops at `simulate`.

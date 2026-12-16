@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.emf.ecore.resource.Resource;
 import org.junit.jupiter.api.Test;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
@@ -15,10 +14,13 @@ import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.language.workspace.SourcePosition;
 import org.openmodelica.crml.model.metamodel.BinaryOperator;
 import org.openmodelica.crml.model.metamodel.Model;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
- * A dropped element fails the translation, and the error is marked on the
- * CRML object that triggered it: on its resource, at its position.
+ * A dropped element fails the translation, and the error is anchored at the
+ * CRML object that triggered it, whose position the source map gives. The
+ * error is only in the translation result: the resources of the CRML model
+ * are not changed.
  */
 public class TranslationErrorMarkingTest {
 
@@ -34,15 +36,15 @@ public class TranslationErrorMarkingTest {
         CrmlWorkspace workspace = new CrmlWorkspace();
         CrmlResource resource = workspace.load(SOURCE);
         workspace.resolve();
-        assertTrue(resource.getErrors().isEmpty(), resource.getErrors().toString());
+        assertTrue(resource.getDiagnostics(Severity.ERROR).isEmpty(), resource.getDiagnostics(Severity.ERROR).toString());
         return resource;
     }
 
     private static List<CrmlDiagnostic> translationErrors(CrmlResource resource) {
         List<CrmlDiagnostic> found = new ArrayList<CrmlDiagnostic>();
-        for (Resource.Diagnostic error : resource.getErrors()) {
-            if (error instanceof CrmlDiagnostic && ((CrmlDiagnostic) error).getKind() == CrmlDiagnostic.Kind.TRANSLATION) {
-                found.add((CrmlDiagnostic) error);
+        for (CrmlDiagnostic error : resource.getDiagnostics(Severity.ERROR)) {
+            if (error.getKind() == CrmlDiagnostic.Kind.TRANSLATION) {
+                found.add(error);
             }
         }
         return found;
@@ -61,20 +63,13 @@ public class TranslationErrorMarkingTest {
         assertEquals(Diagnostic.Severity.ERROR, diagnostic.severity());
         assertEquals(Diagnostic.Category.UNSUPPORTED, diagnostic.category());
         assertTrue(diagnostic.crmlSource() instanceof BinaryOperator, String.valueOf(diagnostic.crmlSource()));
+        assertTrue(diagnostic.constructKind().contains("BinaryOperator.AT"), diagnostic.constructKind());
 
         // Its trigger is found in the text through the source map: 'b at e' on line 5.
         SourcePosition position = SourcePosition.of(diagnostic.crmlSource());
         assertNotNull(position, "the trigger was loaded from the text");
         assertEquals(5, position.getLine());
         assertEquals(20, position.getColumn());
-
-        // The trigger is marked in the CRML model, at the same position.
-        List<CrmlDiagnostic> marks = translationErrors(resource);
-        assertEquals(1, marks.size(), resource.getErrors().toString());
-        assertEquals(position.getLine(), marks.get(0).getLine());
-        assertEquals(position.getColumn(), marks.get(0).getColumn());
-        assertTrue(marks.get(0).getMessage().contains("BinaryOperator.AT"), marks.get(0).getMessage());
-        assertTrue(resource.isComplete(), "a translation error leaves the DOM complete");
 
         // The rest is still translated, and the gap is still visible in the .mo.
         String text = result.text();
@@ -83,7 +78,7 @@ public class TranslationErrorMarkingTest {
     }
 
     @Test
-    public void translatingAgainMarksTheTriggerOnce() {
+    public void translatingLeavesTheResourceAlone() {
         CrmlResource resource = load();
         Model model = (Model) resource.getRoot();
 
@@ -91,6 +86,9 @@ public class TranslationErrorMarkingTest {
         TranslationResult again = new OMCv2().translateModel(model);
 
         assertTrue(again.hasErrors());
-        assertEquals(1, translationErrors(resource).size(), resource.getErrors().toString());
+        assertEquals(1, again.diagnostics().size(), again.diagnostics().toString());
+        assertTrue(translationErrors(resource).isEmpty(), resource.getDiagnostics(Severity.ERROR).toString());
+        assertTrue(resource.getErrors().isEmpty(), resource.getErrors().toString());
+        assertTrue(resource.isComplete(), "a translation error leaves the DOM complete");
     }
 }

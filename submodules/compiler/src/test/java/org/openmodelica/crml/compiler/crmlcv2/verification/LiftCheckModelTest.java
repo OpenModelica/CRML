@@ -13,6 +13,7 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.Case
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.Level;
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.TestCase;
 import org.openmodelica.crml.compiler.omc.OMCUtil;
+import org.openmodelica.crml.testresources.TestSet;
 
 /**
  * Lifting ({@code x.element}) end to end: the generated Modelica must pass
@@ -47,7 +48,7 @@ public class LiftCheckModelTest extends MonitorTest {
     }
 
     static List<TestCase> cases() {
-        return CaseDiscovery.discover("lifting");
+        return CaseDiscovery.discover(TestSet.LIFTING);
     }
 
     /**

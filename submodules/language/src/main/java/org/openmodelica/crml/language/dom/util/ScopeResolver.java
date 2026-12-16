@@ -6,6 +6,7 @@ import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.EStructuralFeature;
 import org.openmodelica.crml.language.dom.util.ScopeResolutionOptions.ResolutionStrategy;
 import org.openmodelica.crml.language.scope.ConstructorBindingScopeStrategy;
+import org.openmodelica.crml.language.scope.MemberAccessScopeStrategy;
 import org.openmodelica.crml.language.scope.Resolution;
 import org.openmodelica.crml.language.scope.ScopeStrategy;
 import org.openmodelica.crml.language.scope.Scopes;
@@ -17,6 +18,7 @@ import org.openmodelica.crml.language.scope.Scopes;
 public class ScopeResolver {
     private final Scopes scopes;
     private final ScopeStrategy constructorBinding = new ConstructorBindingScopeStrategy();
+    private final ScopeStrategy memberAccess = new MemberAccessScopeStrategy();
 
     public ScopeResolver() {
         this(new Scopes());
@@ -35,7 +37,7 @@ public class ScopeResolver {
      */
     @SuppressWarnings("unchecked")
     public Resolution link(EObject host, EStructuralFeature feature, String id, ScopeResolutionOptions options) {
-        Resolution resolution = scopes.resolve(host, (EReference) feature, id, strategy(options));
+        Resolution resolution = resolve(host, feature, id, options);
         if (resolution.found()) {
             if (feature.isMany()) {
                 ((EList<EObject>) host.eGet(feature)).add(resolution.target());
@@ -46,9 +48,20 @@ public class ScopeResolver {
         return resolution;
     }
 
+    /**
+     * What {@code id} denotes for {@code host.feature}, looked up as
+     * {@link #link} does, without setting anything.
+     */
+    public Resolution resolve(EObject host, EStructuralFeature feature, String id, ScopeResolutionOptions options) {
+        return scopes.resolve(host, (EReference) feature, id, strategy(options));
+    }
+
     private ScopeStrategy strategy(ScopeResolutionOptions options) {
         if (options != null && options.strategy == ResolutionStrategy.CONSTRUCTOR_BINDING) {
             return constructorBinding;
+        }
+        if (options != null && options.strategy == ResolutionStrategy.MEMBER_ACCESS) {
+            return memberAccess;
         }
         return scopes.upward();
     }

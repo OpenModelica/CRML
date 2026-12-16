@@ -12,7 +12,7 @@ else
 	GRADLE_CMD := ./gradlew
 endif
 
-.PHONY: all test tests test-dom test-crmlcv2 test-verification test-etl test-forml \
+.PHONY: all test tests test-dom test-crmlcv2 test-verification test-bundle test-etl test-forml \
 	build javadoc javadoc-all serve-javadoc cleanall clean gitclean distribution
 
 all: build
@@ -34,6 +34,12 @@ test-crmlcv2:
 # Report: submodules/compiler/build/verification_report.html
 test-verification:
 	$(GRADLE_CMD) :compiler:verificationTest --tests "org.openmodelica.crml.compiler.crmlcv2.verification.Verification$(SUITE)*"
+
+# Runs the language and compiler tests and the verification, and zips their
+# reports, JUnit XML and the verification cases' scripts and logs.
+# Output: build/distributions/crml-test-results.zip
+test-bundle:
+	$(GRADLE_CMD) testResultsBundle
 
 test-etl:
 	$(GRADLE_CMD) :language:test --tests "org.openmodelica.crml.language.ctests.ETLTests*"

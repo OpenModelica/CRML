@@ -17,7 +17,6 @@ import org.openmodelica.crml.model.metamodel.CRMLPackage;
 import org.openmodelica.crml.model.metamodel.Class;
 import org.openmodelica.crml.model.metamodel.Keyword;
 import org.openmodelica.crml.model.metamodel.Library;
-import org.openmodelica.crml.model.metamodel.LibraryDependency;
 import org.openmodelica.crml.model.metamodel.Model;
 import org.openmodelica.crml.model.metamodel.NamedEntity;
 import org.openmodelica.crml.model.metamodel.UserOperator;
@@ -148,14 +147,13 @@ public class NamespaceTest {
     // ---------------------------------------------------------------------
 
     @Test
-    void aRootInheritsTheMembersOfItsBoundDependencies() {
+    void aRootInheritsTheMembersOfItsDependencies() {
         Library logic = library("Logic");
         Class gate = cls("Gate", logic);
         Model model = model("M");
         dependsOn(model, logic);
-        unbound(model, "Missing");
 
-        assertEquals(Arrays.asList(logic), model.getBaseNamespaces(), "the unbound dependency is left out");
+        assertEquals(Arrays.asList(logic), model.getBaseNamespaces());
         assertEquals(Arrays.asList(gate), model.getInheritedMembers());
         assertEquals(Arrays.asList(gate), model.getAllClasses());
     }
@@ -348,15 +346,6 @@ public class NamespaceTest {
     }
 
     private static void dependsOn(Library dependent, Library dependency) {
-        LibraryDependency link = F.createLibraryDependency();
-        link.setName(dependency.getName());
-        link.setLibrary(dependency);
-        dependent.getSuperlibs().add(link);
-    }
-
-    private static void unbound(Library dependent, String name) {
-        LibraryDependency link = F.createLibraryDependency();
-        link.setName(name);
-        dependent.getSuperlibs().add(link);
+        dependent.getSuperlibs().add(dependency);
     }
 }

@@ -13,7 +13,7 @@ model Foo is {
         Real c is external;
         Real efficiency is external;
         Boolean cav is external;
-        Boolean nocav = during inOperation ensure not cav;
+        Boolean nocav = 'during' inOperation 'ensure' not cav;
     } extends Equipment;
 
     class CoolingSystem is {

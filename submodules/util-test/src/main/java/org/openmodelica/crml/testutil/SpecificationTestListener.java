@@ -87,6 +87,10 @@ public class SpecificationTestListener implements TestExecutionListener, AfterEa
             // not overwrite the one the test task wrote.
             ExtentSparkReporter reporter = new ExtentSparkReporter(System.getProperty("crml.test.report",
                 "build" + java.io.File.separator + "test_report.html"));
+            // The report's scripts, styles and fonts go into spark/ next to
+            // it, instead of loading from CDNs, so it opens without internet
+            // (e.g. from the test results bundle).
+            reporter.config().enableOfflineMode(true);
             extentReport = new ExtentReports();
             extentReport.attachReporter(reporter);
             extentReport.setAnalysisStrategy(AnalysisStrategy.SUITE);

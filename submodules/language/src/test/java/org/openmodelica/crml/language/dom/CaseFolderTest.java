@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
@@ -28,6 +27,7 @@ import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.language.workspace.RootHeader;
 import org.openmodelica.crml.model.metamodel.CRMLPackage;
+import org.openmodelica.crml.testresources.TestSet;
 import org.openmodelica.crml.testutil.CustomHtmlReporter;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
@@ -36,12 +36,13 @@ import org.openmodelica.crml.testutil.constraints.ConstraintFile;
 import org.openmodelica.crml.testutil.constraints.ConstraintResult;
 import org.openmodelica.crml.testutil.constraints.ConstraintTable;
 import org.openmodelica.crml.util.NaturalCompare;
+import org.openmodelica.crml.language.workspace.CrmlDiagnostic.Severity;
 
 /**
- * Parsing and DOM building of the cases of a folder of
- * {@code :test-resources}, e.g. models spread over several files
- * ({@link LibraryLoadingTest}) or incomplete models
- * ({@link IncompleteModelTest}).
+ * Parsing and DOM building of the cases in one or more folders of
+ * {@code :test-resources} or of this project's {@code languageModels}, e.g.
+ * models spread over several files ({@link LibraryLoadingTest}) or incomplete
+ * models ({@link IncompleteModelTest}).
  *
  * <p>Each case is a folder; its files are the complete input of the test - the
  * model(s) and every library they depend on. Per case, this test checks:
@@ -74,24 +75,24 @@ public abstract class CaseFolderTest extends ReportedTest {
 
     private static final ConstraintEngine ENGINE = new ConstraintEngine(CRMLPackage.eINSTANCE);
 
-    /** One argument set per case folder of {@code cases}: {@code (case name, folder)}. */
-    static List<Arguments> casesIn(Path cases) throws IOException {
-        try (Stream<Path> list = Files.list(cases)) {
-            return list.filter(Files::isDirectory)
-                .sorted(new NaturalCompare.PathCompare())
-                .map(dir -> Arguments.of(dir.getFileName().toString(), dir))
-                .collect(Collectors.toList());
+    /**
+     * One argument set per case of {@code sets}: {@code (case name, folder)},
+     * in natural order of the case names, whichever set a case is in.
+     */
+    static List<Arguments> casesIn(TestSet... sets) {
+        List<TestSet> cases = new ArrayList<>();
+        for (TestSet set : sets) {
+            cases.addAll(set.cases());
         }
+        return cases.stream()
+            .sorted((a, b) -> NaturalCompare.compareStrings(a.name(), b.name()))
+            .map(c -> Arguments.of(c.name(), c.directory()))
+            .collect(Collectors.toList());
     }
 
     /** The input files of a case, in natural order. Disabled files are left out. */
-    static List<Path> inputs(Path caseDir) throws IOException {
-        try (Stream<Path> list = Files.list(caseDir)) {
-            return list.filter(Files::isRegularFile)
-                .filter(p -> p.getFileName().toString().endsWith(".crml"))
-                .sorted(new NaturalCompare.PathCompare())
-                .collect(Collectors.toList());
-        }
+    static List<Path> inputs(Path caseDir) {
+        return TestSet.in(caseDir).paths();
     }
 
     /** One input file of a case and the resource it was loaded into. */
@@ -125,7 +126,7 @@ public abstract class CaseFolderTest extends ReportedTest {
         List<Resource.Diagnostic> domErrors() {
             List<Resource.Diagnostic> errors = new ArrayList<>();
             if (resource != null) {
-                for (Resource.Diagnostic error : resource.getErrors()) {
+                for (Resource.Diagnostic error : resource.getDiagnostics(Severity.ERROR)) {
                     if (!(error instanceof CrmlDiagnostic) || ((CrmlDiagnostic) error).getKind() != Kind.SYNTAX) {
                         errors.add(error);
                     }

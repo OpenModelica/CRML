@@ -69,7 +69,7 @@ final class Binder {
         }
     }
 
-    /** {@code getKeywords} gives {@code keywords}; any other name gives null. */
+    /** {@code getSignature} gives {@code signature}; any other name gives null. */
     static String propertyName(String operationName) {
         if (operationName.length() > 3 && operationName.startsWith("get")
                 && Character.isUpperCase(operationName.charAt(3))) {

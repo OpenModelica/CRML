@@ -5,14 +5,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.discovery.TestCase;
 import org.openmodelica.crml.compiler.omc.OMCUtil;
 import org.openmodelica.crml.compiler.util.CompilerRoot;
+import org.openmodelica.crml.util.ResourceFiles;
 
 /**
  * The working directory of one case, {@code <out>/verification/<suite>/<Name>/},
@@ -54,7 +53,7 @@ public final class Workspace {
     public static Workspace create(TestCase testCase, Translation translation) throws IOException {
         String name = testCase.name();
         Path directory = OUT.resolve(testCase.suite()).resolve(name).toAbsolutePath();
-        deleteRecursively(directory);
+        ResourceFiles.deleteRecursively(directory);
         Path packageDirectory = directory.resolve("src").resolve(name);
         Files.createDirectories(packageDirectory);
 
@@ -97,16 +96,5 @@ public final class Workspace {
 
     private static void write(Path file, String text) throws IOException {
         Files.write(file, text.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static void deleteRecursively(Path directory) throws IOException {
-        if (!Files.exists(directory)) {
-            return;
-        }
-        try (Stream<Path> walk = Files.walk(directory)) {
-            for (Path path : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
-                Files.delete(path);
-            }
-        }
     }
 }

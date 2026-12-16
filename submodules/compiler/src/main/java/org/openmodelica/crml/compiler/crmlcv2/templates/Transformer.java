@@ -24,10 +24,14 @@ public final class Transformer {
     private final RecordBuild records = new RecordBuild();
     private final ModelTransformer models = new ModelTransformer(this);
     private final ClassTransformer classes = new ClassTransformer(this);
+    // TODO(units): a TypeTransformer for user-defined types, with a types() accessor
+    // like classes(), used by ModelTransformer and ModelicaTypes (ClassTransformer.shell
+    // shows how a class definition is built).
     private final VariableTransformer variables = new VariableTransformer(this);
     private final OperatorTransformer operators = new OperatorTransformer(this);
     private final SetTransformer sets = new SetTransformer(this);
     private final ValueTransformer values = new ValueTransformer(this);
+    private final PathTransformer paths = new PathTransformer();
     private final BinaryOperatorTransformer binaryOperators = new BinaryOperatorTransformer(this);
     private final UnaryOperatorTransformer unaryOperators = new UnaryOperatorTransformer(this);
     private final ConstructorTransformer constructors = new ConstructorTransformer(this);
@@ -71,6 +75,10 @@ public final class Transformer {
 
     public SetTransformer sets() {
         return sets;
+    }
+
+    public PathTransformer paths() {
+        return paths;
     }
 
     public ValueTransformer values() {

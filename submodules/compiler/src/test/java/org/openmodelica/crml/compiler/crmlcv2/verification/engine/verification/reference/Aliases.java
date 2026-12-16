@@ -16,7 +16,16 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.verification.s
 import org.openmodelica.crml.compiler.crmlcv2.verification.engine.verification.signal.Encoding;
 
 /**
- * The alias file of one reference: where it records a generated signal that no
+ * Names, in a reference, the counterpart of a signal the compiler generates.
+ *
+ * <p>The compiled model is not searched: what it generates is fixed (see
+ * {@code Contract}). The reference is a hand-written model, built on another
+ * library, so its names vary. The counterpart is the signal the reference's
+ * alias file gives, if it has an entry, otherwise the signal of the same name.
+ * Neither is looked up here: the comparison script checks that the reference
+ * records it.
+ *
+ * <p>The alias file says where the reference records a generated signal that no
  * name ties to it. One line per signal, {@code #} starts a comment:
  * <pre>
  * # generated signal   reference signal                                  encoding
@@ -24,7 +33,7 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.verification.s
  * </pre>
  * The generated signal is the name in the compiled model's result, as the
  * "compared as" column of the case's summary.txt shows it; the encoding is one
- * of {@link Encoding}, and must decode into the same form as the generated one.
+ * of {@link Encoding}, and must have the same form as the generated one's.
  *
  * <p>A wrong alias file throws an {@link IllegalArgumentException} naming the
  * file and line: a line that does not parse, an unknown encoding, a second alias
@@ -32,7 +41,7 @@ import org.openmodelica.crml.compiler.crmlcv2.verification.engine.verification.s
  * comparable with the generated one, and an alias for a signal the compiled model
  * does not generate.
  */
-final class Aliases {
+public final class Aliases {
 
     private static final class Alias {
         final String target;
@@ -54,8 +63,12 @@ final class Aliases {
         this.file = file;
     }
 
-    /** The aliases in {@code file}; none if there is no such file. */
-    static Aliases load(Path file) {
+    /**
+     * The aliases in {@code file}, none if there is no such file (where it is
+     * expected is the {@link org.openmodelica.crml.testresources.VerificationCase#aliasFile()
+     * alias file} of the case). Throws {@link IllegalArgumentException} if the file is wrong.
+     */
+    public static Aliases load(Path file) {
         Aliases aliases = new Aliases(file);
         if (!Files.exists(file)) {
             return aliases;
@@ -94,18 +107,13 @@ final class Aliases {
         aliases.put(fields[0], new Alias(fields[1], encoding, line));
     }
 
-    /** True if there is an alias for {@code generated}. */
-    boolean has(Binding generated) {
-        return aliases.containsKey(generated.signal());
-    }
-
-    /** The aliased counterpart of {@code generated}, which must have an alias ({@link #has}). */
-    Binding locate(Binding generated, Set<String> names) {
+    /** The reference's counterpart of {@code generated}. Throws {@link IllegalArgumentException} if its alias is wrong. */
+    public Binding locate(Binding generated) {
         Alias alias = aliases.get(generated.signal());
-        used.add(generated.signal());
-        if (!names.contains(alias.target)) {
-            throw wrong(alias.line, "the reference does not record " + alias.target);
+        if (alias == null) {
+            return Binding.reference(generated.signal(), generated.encoding(), "same name");
         }
+        used.add(generated.signal());
         if (alias.encoding.form() != generated.encoding().form()) {
             throw wrong(alias.line, alias.encoding + " is not comparable with " + generated.encoding()
                 + " (" + generated.signal() + ")");
@@ -113,8 +121,25 @@ final class Aliases {
         return Binding.reference(alias.target, alias.encoding, "alias");
     }
 
-    /** Throws if an alias was never used: the compiled model does not generate its signal. */
-    void checkAllUsed() {
+    /**
+     * Why the reference does not record {@code expected}, the counterpart of
+     * {@code generated}. Throws {@link IllegalArgumentException} if an alias gave
+     * it: a wrong alias is not a fallback.
+     */
+    public String notFound(Binding generated, Binding expected) {
+        Alias alias = aliases.get(generated.signal());
+        if (alias != null) {
+            throw wrong(alias.line, "the reference does not record " + alias.target);
+        }
+        return "the reference does not record " + expected.signal()
+            + "; if it records it under another name, give an alias in " + file.getFileName();
+    }
+
+    /**
+     * Throws if an alias was never used: the compiled model does not generate its
+     * signal. Call it after every output was located.
+     */
+    public void checkAllUsed() {
         for (Map.Entry<String, Alias> alias : aliases.entrySet()) {
             if (!used.contains(alias.getKey())) {
                 throw wrong(alias.getValue().line, "the compiled model does not generate " + alias.getKey());

@@ -121,7 +121,7 @@ public final class ConstructorTransformer implements Modelica {
     }
 
     private Expression stringCast(ConstructorValue constructor, Expression operand) {
-        BuiltinType sourceType = constructor.getValue().inferType().getBuiltinType();
+        BuiltinType sourceType = constructor.getValue().getInferredType().getBuiltinType();
         // Modelica's String() converts Integer, Real, Boolean and enumerations,
         // not String: a String is already the value.
         if (sourceType == BuiltinType.STRING) {
@@ -134,7 +134,7 @@ public final class ConstructorTransformer implements Modelica {
     }
 
     private Expression integerCast(ConstructorValue constructor, Expression operand) {
-        BuiltinType sourceType = constructor.getValue().inferType().getBuiltinType();
+        BuiltinType sourceType = constructor.getValue().getInferredType().getBuiltinType();
         if (sourceType == BuiltinType.REAL) {
             return call(builtinRef("integer"), operand);
         }
@@ -149,7 +149,7 @@ public final class ConstructorTransformer implements Modelica {
     }
 
     private Expression realCast(ConstructorValue constructor, Expression operand) {
-        BuiltinType sourceType = constructor.getValue().inferType().getBuiltinType();
+        BuiltinType sourceType = constructor.getValue().getInferredType().getBuiltinType();
         // The string generator emitted real(x)/Real(x); neither exists as a
         // conversion function. Real -> Real is a no-op, and Integer -> Real is
         // Modelica's own implicit conversion, so the operand stands on its own.
@@ -163,7 +163,7 @@ public final class ConstructorTransformer implements Modelica {
     private Expression booleanCast(ConstructorValue constructor, Expression operand) {
         // The only defined Boolean constructor is from an Event; an operand of
         // unknown type is passed on optimistically.
-        BuiltinType sourceType = constructor.getValue().inferType().getBuiltinType();
+        BuiltinType sourceType = constructor.getValue().getInferredType().getBuiltinType();
         if (sourceType == null || sourceType == BuiltinType.EVENT) {
             return call(libraryRef("CRMLtoModelica.Functions.Event2Boolean"), operand);
         }

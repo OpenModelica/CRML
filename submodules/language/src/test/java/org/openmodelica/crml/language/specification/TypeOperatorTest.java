@@ -3,14 +3,14 @@ package org.openmodelica.crml.language.specification;
 import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openmodelica.crml.language.util.CRMLSyntaxResultsWrapper;
 import org.openmodelica.crml.language.util.Parser;
 import org.openmodelica.crml.language.util.SpecsRoot;
-import org.openmodelica.crml.testresources.TestResourcesRoot;
+import org.openmodelica.crml.language.util.TestSetArguments;
+import org.openmodelica.crml.testresources.SpecDocExamples;
 import org.openmodelica.crml.testutil.ModelExpectation;
 import org.openmodelica.crml.testutil.ReportedTest;
 import org.junit.jupiter.api.Assumptions;
@@ -18,23 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 
 public class TypeOperatorTest extends ReportedTest {
     static List<Arguments> fileNameSource() {
-        List<Arguments> tests = new ArrayList<>();
-        tests.addAll(ReportedTest.fileNameSourceHelper2(SpecsRoot.RESOURCES.resolve("operator")));
-        tests.addAll(getDocExamples());
-        return tests;
+        return TestSetArguments.of(SpecsRoot.set("operator").models(), SpecDocExamples.OPERATOR.models());
     }
-    static List<Arguments> getDocExamples() {
-        List<Arguments> tests = new ArrayList<>();
-        TestResourcesRoot.listFiles(TestResourcesRoot.RESOURCES.resolve("testModels/spec-doc-examples"), f -> {
-            return f.getFileName().toString().startsWith("Operator");
-        }).forEach(f -> {
-            tests.add(Arguments.of(f, ModelExpectation.CORRECT, false));
-        });
-        return tests;
-    }
-
-
-
 
     @ParameterizedTest
     @MethodSource("fileNameSource")

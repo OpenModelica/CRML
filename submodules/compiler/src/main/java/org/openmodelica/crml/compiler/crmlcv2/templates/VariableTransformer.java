@@ -1,9 +1,12 @@
 package org.openmodelica.crml.compiler.crmlcv2.templates;
 
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
+import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
+import org.openmodelica.crml.compiler.crmlcv2.ExternalSets;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.compiler.crmlcv2.templates.value.ConstructorTransformer;
+import org.openmodelica.crml.model.metamodel.BuiltinType;
 import org.openmodelica.crml.model.metamodel.ConstructorValue;
 import org.openmodelica.crml.model.metamodel.Set;
 import org.openmodelica.crml.model.metamodel.Value;
@@ -37,7 +40,16 @@ public final class VariableTransformer implements Modelica {
             return;
         }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
+        if (ExternalSets.isExternalSet(variable)) {
+            declareExternalSet(ctx, variable, declaredType);
+            return;
+        }
 
+        // TODO(units): an external variable with a unit (is external [bar], see
+        // Variable.getExternalUnit) is given in that unit; convert it to the declared
+        // type like a UnitCast (ValueTransformer). If types map to Real (no Modelica
+        // type), add the unit here: declaration.getModifications().add(mod("unit", string(...)))
+        // after the declaration is built. See submodules/language/TYPES_TRACKER.md, Code generation.
         Expression binding = null;
         if (variable.getDefinition() != null && !ValueTransformer.isDeclarationOnly(variable.getDefinition())) {
             try {
@@ -67,6 +79,59 @@ public final class VariableTransformer implements Modelica {
     }
 
     /**
+     * An external set, {@code T {} s is external;}, as a size parameter and an
+     * array of that size (see {@link ExternalSets}):
+     *
+     * <pre>
+     * parameter Integer s_n(min = 0) = 0 "Number of elements of external set s";
+     * T s[s_n];
+     * </pre>
+     *
+     * The same in a model and in a class. The verification model sets
+     * {@code s_n} and binds the members of {@code s[i]}.
+     *
+     * @param elementType the Modelica type of an element: the declared domain
+     */
+    void declareExternalSet(TransformationContext ctx, Variable variable, Reference<ClassDefinition> elementType) {
+        String sizeName = ExternalSets.sizeParameterName(variable);
+        ComponentDeclaration size = parameter(transformer.types().builtinReference(BuiltinType.INTEGER), sizeName,
+            integer(0));
+        size.getModifications().add(mod("min", integer(0)));
+        size.setComment(ExternalSets.sizeParameterComment(variable));
+        ctx.declare(size, variable);
+
+        ComponentDeclaration set = component(elementType, variable.getName());
+        set.getArrayDimensions().add(dimension(ref(sizeName)));
+        ctx.declare(set, variable);
+    }
+
+    /**
+     * Reserves the size parameter names of the external sets among
+     * {@code variables}, the members of one class or model, whose names are
+     * already reserved. A size parameter name that is also the name of one of
+     * these variables is reported: it cannot be renamed, since the
+     * verification model sets it by name.
+     */
+    static void reserveSizeParameters(TransformationContext ctx, Iterable<Variable> variables) {
+        java.util.Set<String> names = new java.util.HashSet<String>();
+        for (Variable variable : variables) {
+            names.add(variable.getName());
+        }
+        for (Variable variable : variables) {
+            if (!ExternalSets.isExternalSet(variable)) {
+                continue;
+            }
+            String sizeName = ExternalSets.sizeParameterName(variable);
+            if (names.contains(sizeName)) {
+                ctx.report(Diagnostics.error("ExternalSet.SizeParameter",
+                    "the size parameter '" + sizeName + "' of external set '" + variable.getName()
+                    + "' has the name of another variable; rename one of them", variable));
+            }
+            ctx.reserveName(sizeName);
+        }
+    }
+
+    /**
      * A variable defined by a constructor with an argument list - "C o is new
      * C (x is 1)", or "C o (x is 1)" - is the instance itself, "C o(x = 1)":
      * a model component cannot have a binding equation. Its type is the
@@ -92,7 +157,7 @@ public final class VariableTransformer implements Modelica {
      * literal. The latter includes "Periods P3 is { P1, P2, Pn }", which the
      * object model does not count as a collection (it builds one Periods).
      */
-    private static boolean isArray(Variable variable) {
+    static boolean isArray(Variable variable) {
         return Boolean.TRUE.equals(variable.getCollection()) || variable.getDefinition() instanceof Set<?>;
     }
 
@@ -100,12 +165,12 @@ public final class VariableTransformer implements Modelica {
      * The number of elements of the array, or null when it is not known before
      * the model runs, for example for an external set.
      */
-    private static Integer arraySize(Variable variable) {
+    static Integer arraySize(Variable variable) {
         Value definition = variable.getDefinition();
         if (definition instanceof Set<?>) {
             return SetTransformer.sizeOf((Set<?>) definition);
         }
-        return definition == null ? null : definition.inferSize();
+        return definition == null ? null : definition.getInferredSize();
     }
 
     /**

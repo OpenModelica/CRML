@@ -1,0 +1,11 @@
+// -------------------------------------------------------------------------
+// Paths through, or to, a set of objects: not translated yet (Path.SetOfObjects)
+// -------------------------------------------------------------------------
+
+model SetOfObjects is {
+    class Pump is { Boolean cav is external; };
+    class CoolingSystem is { Pump {} pumps; };
+    CoolingSystem sys is new CoolingSystem;
+    Boolean a is and sys.pumps.cav;   // through a set of objects
+    Pump {} b is sys.pumps;           // a set of objects as a value
+};

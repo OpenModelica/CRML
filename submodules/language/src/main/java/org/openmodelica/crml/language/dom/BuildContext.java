@@ -37,6 +37,13 @@ public interface BuildContext {
 
     void set(EObject host, EStructuralFeature reference, EObject value);
 
+    /**
+     * Records the name {@code host.reference} is written with, for a reference
+     * that is not linked by name lookup but set otherwise (a dependency is
+     * bound by the workspace). {@link #link} records the name itself.
+     */
+    void name(EObject host, EStructuralFeature reference, String id);
+
     default void link(EObject host, EStructuralFeature reference, String id) {
         link(host, reference, id, null);
     };

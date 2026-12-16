@@ -32,6 +32,7 @@ val emfCodegenVersion: String by rootProject.extra
 val xcoreVersion:      String by rootProject.extra
 val xcoreLibVersion:   String by rootProject.extra
 val xtextVersion:      String by rootProject.extra
+val xbaseLibVersion:   String by rootProject.extra
 
 // ─────────────────────────────────────────────
 //  Dependencies
@@ -51,6 +52,15 @@ dependencies {
     api("org.eclipse.emf:org.eclipse.emf.ecore:$emfCoreVersion")
     api("org.eclipse.emf:org.eclipse.emf.common:$emfCommonVersion")
     api("org.eclipse.emf:org.eclipse.emf.ecore.xcore.lib:$xcoreLibVersion")
+
+    // Hold xbase.lib at the last Java 8 release, as :model does (see there):
+    // :modelica does not depend on :model, so without this xcore.lib's range
+    // resolves to the newest Xtext, compiled for Java 21.
+    constraints {
+        api("org.eclipse.xtext:org.eclipse.xtext.xbase.lib") {
+            version { strictly(xbaseLibVersion) }
+        }
+    }
 
     testImplementation(platform("org.junit:junit-bom:5.10.1"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")

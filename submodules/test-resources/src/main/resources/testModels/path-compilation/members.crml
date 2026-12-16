@@ -1,0 +1,28 @@
+// -------------------------------------------------------------------------
+// Paths to single values: Modelica component references (PATH_ACCESS_SPEC.md, 11.1)
+// -------------------------------------------------------------------------
+
+model Members is {
+    class Valve is {
+        Boolean open is external;
+    };
+    class Pump is {
+        Boolean cav is external;
+        Real temp is external;
+        Valve inlet;
+        Boolean nocav is not cav;
+    };
+    class CoolingSystem is {
+        Pump main;
+        Boolean mainOk is main.nocav;         // in a class
+        Boolean inletOpen is main.inlet.open; // two members
+    };
+    class BigSystem is {
+        Boolean bigOk is main.cav;            // an inherited first segment
+    } extends CoolingSystem;
+    BigSystem sys is new BigSystem;
+    Pump p1 is new Pump (cav is false);
+    Boolean r1 is sys.main.cav;
+    Boolean r2 is p1.inlet.open and r1;
+    Real t is p1.temp + sys.main.temp;
+};

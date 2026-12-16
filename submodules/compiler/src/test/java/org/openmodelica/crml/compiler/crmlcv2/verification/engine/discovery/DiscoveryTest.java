@@ -42,6 +42,7 @@ public class DiscoveryTest {
         TestCase withExternals = CaseDiscovery.of("none", Paths.get("Model.crml"));
         assertTrue(withExternals.needsHarness());
         assertEquals("Model_verif_ref.mat", withExternals.reference().getFileName().toString());
+        assertEquals("Model_verif_ref.aliases", withExternals.aliasFile().getFileName().toString());
         assertEquals(Level.CHECK, withExternals.maxLevel());
         assertNull(withExternals.missingFor(Level.CHECK));
         assertTrue(withExternals.missingFor(Level.SIMULATE).startsWith("no harness at"));
@@ -58,7 +59,7 @@ public class DiscoveryTest {
     public void theLibraryPathIsGivenToEveryCase() {
         assertTrue(CaseDiscovery.of("none", Paths.get("Model.crml")).libraryPath().isEmpty());
 
-        List<Path> libraries = Collections.singletonList(CaseDiscovery.LIBRARIES);
+        List<Path> libraries = Collections.singletonList(Paths.get("libraries"));
         assertEquals(libraries, CaseDiscovery.of("none", Paths.get("Model.crml"), libraries).libraryPath());
         assertEquals(libraries, CaseDiscovery.of("none", Paths.get("Model_no_ext.crml"), libraries).libraryPath());
     }

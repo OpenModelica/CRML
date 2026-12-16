@@ -47,7 +47,7 @@ on through `L union` / `flatten { A, B } union`. Each case tests one thing.
     component types point at the generated classes.
 
   Every expected value follows from the CRML sources. The cases with only error
-  files have none.
+  files have none; they are in `:language` (see [Cases](#cases)).
 - A recurring line is `count [Model::name == "M"] / [Sequence] == 0`: no keyword
   call in `M` is left as an unparsed Sequence, i.e. every operator call was
   resolved.
@@ -75,6 +75,14 @@ on through `L union` / `flatten { A, B } union`. Each case tests one thing.
 
 ## Cases
 
+The cases here have at least one valid model, which the whole toolchain is
+expected to handle. The cases with only error files (`missing_library`,
+`not_in_scope_without_union`, `dependency_is_one_way`, `self_dependency`,
+`cycle`, `broken_dependency`) test error detection in `:language` only, so
+they are in
+[`:language`](../../../../../../language/src/test/resources/languageModels/library-loading/README.md),
+with the same conventions. `LibraryLoadingTest` runs both folders as one set.
+
 | Case | Tests | Expected |
 |---|---|---|
 | `template` | Template from a library | correct |
@@ -98,13 +106,7 @@ on through `L union` / `flatten { A, B } union`. Each case tests one thing.
 | `empty_library` | empty library | correct |
 | `file_name_differs` | lookup by declared name, not file name | correct |
 | `unrelated_broken_file` | a file with a syntax error that nothing depends on; it is loaded partially | model correct |
-| `missing_library` | dependency not found | semantic error |
-| `not_in_scope_without_union` | a library loaded in the run but not unioned is not in scope | semantic error |
-| `dependency_is_one_way` | a library cannot use what its dependent declares | semantic error |
 | `library_depends_on_model` | library depends on a model | semantic error |
-| `self_dependency` | library depends on itself | semantic error |
-| `cycle` | A depends on B depends on A | semantic error (both) |
-| `broken_dependency` | dependency has a syntax error; what of it builds is still used | syntax error + semantic error |
 | `unresolved_name_in_library` | unknown name inside a library (NPE today) | library semantic error, model correct |
 | `etl` | Category-free ETL with four models (see below) | correct |
 

@@ -1,5 +1,5 @@
 # Aliases of BecomesFalse_no_ext_ref.mat: where it records a generated signal that
-# no name ties to it. Format and rules: ReferenceResolver and Aliases in
+# no name ties to it. Format and rules: Aliases in
 # compiler/src/test/.../verification/engine/verification/reference.
 #
 # The reference model, CRML_test.ETL.BecomesFalse_no_ext, keeps c1 and c2 as
@@ -14,3 +14,11 @@
 # generated signal   reference signal                                  encoding
 c1.out               _Clocks.BaseClock_0.SubClock_1.activationCount    COUNTER
 c2.out               _Clocks.BaseClock_1.SubClock_1.activationCount    COUNTER
+
+# b1 and b2 are given in the reference model by a block of the CRML
+# library named after the variable (BooleanTable, BooleanConstant): the value
+# is the block's output y, a plain Boolean.
+#
+# generated signal   reference signal   encoding
+b1                   b1.y               BOOLEAN
+b2                   b2.y               BOOLEAN

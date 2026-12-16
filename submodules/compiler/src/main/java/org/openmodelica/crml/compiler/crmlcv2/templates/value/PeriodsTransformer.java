@@ -67,8 +67,8 @@ public final class PeriodsTransformer implements Modelica {
         boolean leftIncluded = Boolean.TRUE.equals(periods.getIsStartInclusive());
         boolean rightIncluded = Boolean.TRUE.equals(periods.getIsEndInclusive());
 
-        BuiltinType startType = periods.getStartValue().inferType().getBuiltinType();
-        BuiltinType endType = periods.getEndValue().inferType().getBuiltinType();
+        BuiltinType startType = periods.getStartValue().getInferredType().getBuiltinType();
+        BuiltinType endType = periods.getEndValue().getInferredType().getBuiltinType();
 
         Expression start = transformer.values().transform(ctx, periods.getStartValue());
         Expression end = transformer.values().transform(ctx, periods.getEndValue());

@@ -172,7 +172,7 @@ end CRMLPeriods_build;
       
       equation
          
-         clock.out = Functions.cvBooleanToBoolean4(time==clock.ticks[clock.counter]);
+         clock.out = Functions.cvBooleanToBoolean4(Functions.isTick(time, clock.ticks, clock.counter));
          
     end CRMLClock_build;
   
@@ -180,6 +180,17 @@ end CRMLPeriods_build;
 
   
   package Functions
+
+  function isTick "Whether t is the time of the latest tick: ticks[counter], or false before the first tick"
+    input Real t;
+    input Real ticks[:];
+    input Integer counter;
+    output Boolean y;
+  algorithm
+    // Real == is allowed only in functions; omc 1.28 rejects it in an equation.
+    y := if counter >= 1 and counter <= size(ticks, 1) then t == ticks[counter] else false;
+  end isTick;
+
   function cvBooleanToBoolean4 "Conversion from Boolean to Boolean4"
   import CRMLtoModelica.Types.Boolean4;
 

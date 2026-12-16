@@ -10,10 +10,20 @@ package org.openmodelica.crml.model.metamodel
 
 // Operations are one-line calls to static methods of hand-written Java
 // classes in org.openmodelica.crml.model.base, which hold the logic.
+//
+// Derived features (derived: transient and volatile, never stored) are
+// computed on every read, from features that are stored only: no cache and no
+// state outside the model. EMF sends no notification for a derived feature;
+// the notifications of the stored features it is computed from are all a
+// client (an editor, an incremental query engine) needs to recompute it. A
+// value that needs arguments, or that changes the model, stays an operation.
 import org.openmodelica.crml.model.base.NamespaceSupport
 import org.openmodelica.crml.model.base.OperatorSupport
+import org.openmodelica.crml.model.base.PathSupport
+import org.openmodelica.crml.model.base.TypeSupport
 import org.openmodelica.crml.model.base.typing.TypeInference
 import org.openmodelica.crml.model.base.typing.SizeInference
+import org.openmodelica.crml.model.base.typing.UnitInference
 
 /*
  * Inferred type of a {@link Value}: a base type and whether it is a single
@@ -23,12 +33,42 @@ import org.openmodelica.crml.model.base.typing.SizeInference
 type ValueType wraps org.openmodelica.crml.model.base.typing.ValueType
 
 /*
+ * Inferred unit of a {@link Value}: the {@link Type} its number is expressed
+ * in, or unknown. Defined in Java, not an EMF object; see
+ * {@code org.openmodelica.crml.model.base.typing.Unit}.
+ */
+type Unit wraps org.openmodelica.crml.model.base.typing.Unit
+
+/*
  * CRML element that declares names: a {@link Class}, a {@link Library} (and
  * so a {@link Model}) or a {@link CustomOperator}. Defined in Java, with the
  * owned, inherited and all members of the namespace; see
  * {@code org.openmodelica.crml.model.base.Namespace}.
  */
 interface Namespace wraps org.openmodelica.crml.model.base.Namespace {
+    /*
+     * Members declared directly in the namespace, in declaration order: the
+     * {@link Class#getVariables() variables} of a {@link Class}; the
+     * {@link Library#getClasses() classes}, {@link Library#getTypes() types}
+     * and {@link Library#getOperators() operators} of a {@link Library},
+     * followed for a {@link Model} by its {@link Model#getVariables() variables},
+     * {@link Model#getObjects() objects} and {@link Model#getSets() sets}; the
+     * {@link CustomOperator#getVariables() parameters} of a
+     * {@link CustomOperator}. Derived from those features.
+     */
+    refers derived NamedEntity[] ownedMembers get {
+        NamespaceSupport.ownedMembers(this)
+    }
+    /*
+     * Namespaces this one inherits members from, in declaration order: the
+     * {@link Class#getSuperClasses() superclasses} of a {@link Class} that
+     * are set, the {@link Library#getSuperlibs() dependencies} of a
+     * {@link Library} that are bound, none for a {@link CustomOperator}.
+     * Derived from those features.
+     */
+    refers derived Namespace[] baseNamespaces get {
+        NamespaceSupport.baseNamespaces(this)
+    }
 }
 
 /*
@@ -36,9 +76,13 @@ interface Namespace wraps org.openmodelica.crml.model.base.Namespace {
  */
 abstract class NamedEntity {
     /*
-     * Unique identifier of the entity.
+     * Name of the entity. Unique within its namespace, not within the file:
+     * operators, templates, classes and types each declare their own names.
+     * The validator checks this with the scoping rules (NameConflicts).
+     * Deliberately not an EMF id: an id must be unique within the whole
+     * resource, and EMF would also use it as the object's URI fragment.
      */
-    id String name
+    String name
 }
 
 /////////////////////////////
@@ -51,9 +95,6 @@ abstract class NamedEntity {
  * provided from outside the model (external).
  */
 abstract class Element extends NamedEntity{
-    // TODO: must have a domain
-    // TODO: must have a name
-    // TODO: name must be unique in the class
     /*
      * Value of the element, from its {@code is} clause.
      * Null when the element is declared without a value.
@@ -83,10 +124,23 @@ class Variable extends Element, OperatorHeaderElement {
     Boolean collection
 
     /*
+     * Unit alias written after {@code is external} ({@code is external [bar]}),
+     * as written in the source, brackets included if present. Null if none.
+     */
+    String externalAlias
+    /*
+     * The {@link Type} whose {@link Type#getAlias() alias} is
+     * {@link #getExternalAlias() externalAlias}; null until resolved, and if
+     * it does not resolve.
+     */
+    refers Type externalUnit
+
+    /*
      * Declared type of the variable: its {@link #getDomain() domain}, as a
      * set if the variable is a {@link #getCollection() collection}.
+     * Derived from {@code domain} and {@code collection}.
      */
-    op ValueType declaredType() {
+    derived ValueType declaredType get {
         TypeInference.declaredType(this)
     }
 }
@@ -147,9 +201,6 @@ abstract class Operator extends NamedEntity{
      * Return type of the {@link Operator}.
      */
     contains TypeReference domain
-    //override getName() {
-    //    return "Placeholder operator name";
-    //}
 }
 
 /*
@@ -237,6 +288,7 @@ class UnaryOperator extends Operator, Value, Liftable {
      */
     contains Value value
 }
+
 /*
  * Built-in binary operations.
  */
@@ -341,9 +393,10 @@ class BinaryOperator extends Operator, Value, Liftable {
 
     /*
      * True if the operator has no left operand and folds a set
-     * ({@code and ({a, b})}).
+     * ({@code and ({a, b})}). Derived from {@code lhs} and the
+     * {@link Value#isCollection() collection} of {@code rhs}.
      */
-    op Boolean isAggregator() {
+    derived boolean aggregator get {
         getLhs() === null && getRhs() !== null && getRhs().isCollection()
     }
 
@@ -367,22 +420,25 @@ abstract class CustomOperator extends Operator, Namespace {
     contains Value definition
 
     /*
-     * Keywords of the {@link CustomOperator} header.
+     * Keywords of the {@link CustomOperator} header, in order.
+     * Derived from {@code header}.
      */
-    op Keyword[] getKeywords() {
-        header.filter(Keyword).toEList
+    refers derived Keyword[] keywords get {
+        OperatorSupport.keywords(this)
     }
     /*
-     * Variables declared in the {@link CustomOperator} header.
+     * Parameters of the {@link CustomOperator}: the variables of its header,
+     * in order. Derived from {@code header}.
      */
-    op Variable[] getVariables() {
-        header.filter(Variable).toEList
+    refers derived Variable[] variables get {
+        OperatorSupport.variables(this)
     }
     /*
-     * Number of arguments of the {@link CustomOperator}.
+     * Number of arguments of the {@link CustomOperator}: the number of its
+     * {@link #getVariables() variables}. Derived from {@code header}.
      */
-    op int getArity() {
-        header.filter(Variable).size
+    derived int arity get {
+        OperatorSupport.arity(this)
     }
     /*
      * True if the first {@link #getHeader() header} element is a {@link Variable}.
@@ -403,18 +459,6 @@ abstract class CustomOperator extends Operator, Namespace {
      */
     op String getSignature() {
         OperatorSupport.signature(this)
-    }
-    /*
-     * Members declared by the operator: its {@link #getVariables() parameters}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * None: an operator inherits no members.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
     }
 }
 
@@ -608,21 +652,10 @@ class Class extends Domain, NamedEntity, Namespace {
     // TODO class specialization
 
     /*
-     * Members declared by the class: its {@link #getVariables() variables}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * The {@link #getSuperClasses() superclasses} that are set.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
-    }
-    /*
      * Variables of the class, then the inherited ones it does not redeclare.
+     * Derived from {@code variables} and {@code superClasses}, transitively.
      */
-    op Variable[] getAllVariables() {
+    refers derived Variable[] allVariables get {
         NamespaceSupport.allVariables(this)
     }
     /*
@@ -632,6 +665,71 @@ class Class extends Domain, NamedEntity, Namespace {
     op Variable getVariable(String name) {
         NamespaceSupport.variable(this, name)
     }
+}
+
+/*
+ * User-defined type: a {@link Domain} of real values with a unit
+ * ({@code type PressureBar is Pressure (userUnit = "bar", rate = 1.e5) alias [bar];}).
+ * Declared in a {@link Library} or a {@link Model}, not in a {@link Class}.
+ * Its value in SI units is {@code rate * u + offset}, where {@code u} is the
+ * value in user units.
+ */
+class Type extends Domain, NamedEntity {
+    /*
+     * Type this type is based on, from {@code is}. Null for a type based on
+     * the built-in {@code Quantity}, and if the name does not resolve. A
+     * {@link Domain} rather than a {@link Type} so that a {@link Class} named
+     * there resolves, and the validator can report it.
+     */
+    refers Domain parent
+
+    /*
+     * Alias of the type, used as a unit after values ({@code 3 [bar]}), as
+     * written in the source after {@code alias}: brackets included if present.
+     * Null if the type declares none.
+     */
+    String alias
+
+    /*
+     * Parameters of the type, in source order: {@code SIUnit}, {@code userUnit},
+     * {@code rate}, {@code offset} and {@code u}. The names and values are
+     * checked by the validator, not by the grammar.
+     */
+    contains TypeParameter[] parameters
+
+    /*
+     * The parameter of the given name declared by this type, ignoring its
+     * parents; null if it has none.
+     */
+    op TypeParameter getParameter(String name) {
+        TypeSupport.parameter(this, name)
+    }
+
+    /*
+     * The parameter of the given name: this type's own, else the nearest one
+     * declared by its {@link #getParent() parents}; null if none declares it.
+     */
+    op TypeParameter findParameter(String name) {
+        TypeSupport.findParameter(this, name)
+    }
+
+    /*
+     * The parent, if it is a {@link Type}, then its parent, and so on,
+     * stopping before a type would repeat. Derived from {@code parent}.
+     */
+    refers derived Type[] ancestors get {
+        TypeSupport.ancestors(this)
+    }
+}
+
+/*
+ * Parameter of a {@link Type} ({@code SIUnit = "Pa"}, {@code rate = 1.e5}).
+ */
+class TypeParameter extends NamedEntity {
+    /*
+     * Value of the parameter.
+     */
+    contains Value value
 }
 
 /*
@@ -650,15 +748,25 @@ class PowerClass {
 class Library extends NamedEntity, Namespace {
     //contains Element[] elements // TODO derived maybe?
     /*
-     * Libraries and models that this one is built upon ({@code L union}).
+     * Libraries and models that this one is a union with ({@code L union};
+     * {@code flatten { A, B } union} gives one per name), in the order they
+     * are written (a {@link Model} is a {@link Library}). For a root built
+     * from text, the names as written are in the source map of its file (in
+     * the language module, as the names of this reference), and the
+     * workspace sets the list to the roots of those names: a name that no
+     * single file declares is left out.
      */
-    contains Dependency[] superlibs
+    refers Library[] superlibs
     // TODO: A library can contain domain extensions
     // TODO: A library can contain domain specializations
     /*
      * Classes declared in the library.
      */
     contains Class[] classes
+    /*
+     * Types declared in the library.
+     */
+    contains Type[] types
     /*
      * Operators and templates declared in the library.
      */
@@ -667,31 +775,27 @@ class Library extends NamedEntity, Namespace {
     // TODO: A library can contain categories
 
     /*
-     * Members declared by the library: its {@link #getClasses() classes},
-     * then its {@link #getOperators() operators}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
-     * The libraries and models of the {@link #getSuperlibs() dependencies}
-     * that are bound.
-     */
-    op Namespace[] getBaseNamespaces() {
-        NamespaceSupport.baseNamespaces(this)
-    }
-    /*
      * Classes of the library, then those of its dependencies that it does
-     * not redeclare.
+     * not redeclare. Derived from {@code classes} and {@code superlibs},
+     * transitively.
      */
-    op Class[] getAllClasses() {
+    refers derived Class[] allClasses get {
         NamespaceSupport.allClasses(this)
     }
     /*
-     * Operators of the library, then those of its dependencies that it does
-     * not redeclare.
+     * Types of the library, then those of its dependencies that it does not
+     * redeclare. Derived from {@code types} and {@code superlibs},
+     * transitively.
      */
-    op Operator[] getAllOperators() {
+    refers derived Type[] allTypes get {
+        NamespaceSupport.allTypes(this)
+    }
+    /*
+     * Operators of the library, then those of its dependencies that it does
+     * not redeclare. Derived from {@code operators} and {@code superlibs},
+     * transitively.
+     */
+    refers derived Operator[] allOperators get {
         NamespaceSupport.allOperators(this)
     }
 }
@@ -720,18 +824,11 @@ class Model extends Library {
     contains Period frame
 
     /*
-     * Members declared by the model: those of a {@link Library}, then its
-     * {@link #getVariables() variables}, {@link #getObjects() objects} and
-     * {@link #getSets() sets}.
-     */
-    op NamedEntity[] getOwnedMembers() {
-        NamespaceSupport.ownedMembers(this)
-    }
-    /*
      * Variables of the model, then those of the models it depends on that it
-     * does not redeclare.
+     * does not redeclare. Derived from {@code variables} and
+     * {@code superlibs}, transitively.
      */
-    op Variable[] getAllVariables() {
+    refers derived Variable[] allVariables get {
         NamespaceSupport.allVariables(this)
     }
 }
@@ -837,37 +934,107 @@ abstract class Value {
     /*
      * Type of the value, inferred from the constants, the declared domains of
      * variables and the declared result types of operators it is built from.
-     * {@code ValueType.UNKNOWN} if it cannot be inferred. Computed on every call.
+     * {@code ValueType.UNKNOWN} if it cannot be inferred. Derived from the
+     * value and what it refers to (variables, operators, types), never from
+     * the definition of a variable.
      */
-    op ValueType inferType() {
+    derived ValueType inferredType get {
         TypeInference.infer(this)
     }
 
     /*
      * Maximum number of elements of the value, known before the model runs:
      * 1 for a single value, 50 for a Periods, the number of elements for a set.
-     * Null if it cannot be computed.
+     * Null if it cannot be computed. Derived from the value and what it refers
+     * to, including the definitions of the collection variables it refers to.
      */
-    op Integer inferSize() {
+    derived Integer inferredSize get {
         SizeInference.infer(this)
     }
 
     /*
-     * True if the value is a set of values.
+     * Unit of the value: the {@link Type} its number is expressed in, from a
+     * unit written after it ({@code 3 [bar]}) or the declared type of a
+     * variable. {@code Unit.UNKNOWN} if it cannot be inferred, which is the
+     * case for most expressions for now. Derived from the value and what it
+     * refers to.
      */
-    op Boolean isCollection() {
-        inferType().isSet()
+    derived Unit inferredUnit get {
+        UnitInference.infer(this)
+    }
+
+    /*
+     * True if the value is a set of values: its
+     * {@link #getInferredType() inferred type} is a set.
+     */
+    derived boolean collection get {
+        getInferredType().isSet()
     }
 }
 
 /*
- * Reference to a {@link Variable} by its name.
+ * Element of a path ({@code sys.pumps.nocav}): its first segment, a
+ * {@link VariableReference}, or a {@link MemberSegment}. Holds the rest of the
+ * path. See {@code submodules/language/PATH_ACCESS_SPEC.md}.
  */
-class VariableReference extends Value {
+abstract class PathElement {
     /*
-     * The referenced variable.
+     * The next segment of the path, or null for the last one.
+     */
+    contains MemberSegment next opposite previous
+}
+
+/*
+ * Reference to a {@link Variable} by its name, followed by the members of a
+ * path if any ({@code sys.pumps.nocav}). Its value is the value of the whole
+ * path; without {@link #getNext() segments}, the value of the variable.
+ */
+class VariableReference extends Value, PathElement {
+    /*
+     * The referenced variable: the first segment of the path.
      */
     refers Variable variable
+    /*
+     * The member segments of the path, in text order: {@code next}, its
+     * {@code next}, and so on. Empty for a single name. Derived from
+     * {@code next}.
+     */
+    refers derived MemberSegment[] segments get {
+        PathSupport.segments(this)
+    }
+}
+
+/*
+ * A member of the object, or of each object, that the path before it denotes
+ * ({@code .nocav} in {@code sys.pumps.nocav}). If that path is a set of
+ * objects, the path up to here is the multiset of this member of every
+ * element, flattened if the member is a set too.
+ * MULTISET: one entry per object reached, duplicates kept; the CRML
+ * specification says a set has no duplicates. Open to revision, see
+ * PATH_ACCESS_SPEC.md, section 5.4.
+ * Not a {@link Value}: only the {@link VariableReference} of a path is an
+ * expression.
+ */
+class MemberSegment extends PathElement {
+    /*
+     * The member: a {@link Variable} of the class that the
+     * {@link #getOwnerVariable() owner variable} is declared to be. Null until
+     * linked, and if the name does not resolve.
+     */
+    refers Variable member
+    /*
+     * The previous element of the path: the {@link VariableReference}, or the
+     * previous segment.
+     */
+    container transient PathElement previous opposite next
+    /*
+     * The declaration of the previous segment: the variable of the
+     * {@link VariableReference}, or the member of the previous segment; null
+     * if that is not linked. Derived from {@code previous}.
+     */
+    refers derived Variable ownerVariable get {
+        PathSupport.ownerVariable(this)
+    }
 }
 
 /*
@@ -1016,6 +1183,27 @@ class ConstructorValue extends Value {
 }
 
 /*
+ * Value with a unit written after it: a number ({@code 3 [bar]}) or a
+ * sub-expression ({@code (P1 + P2) [bar]}). The value is in the units of the
+ * {@link Type} the alias names.
+ */
+class UnitCast extends Value {
+    /*
+     * The value the unit is written after.
+     */
+    contains Value value
+    /*
+     * The alias as written in the source, brackets included if present.
+     */
+    String alias
+    /*
+     * The {@link Type} whose {@link Type#getAlias() alias} is
+     * {@link #getAlias() alias}; null until resolved, and if it does not resolve.
+     */
+    refers Type unit
+}
+
+/*
  * Literal value in the source.
  */
 abstract class ConstantValue extends Value {
@@ -1157,9 +1345,11 @@ class SequenceKeyword extends Sequence {
 abstract class TypeReference {
     /*
      * The type this reference names, as a single value.
-     * {@code ValueType.UNKNOWN} for a user-defined type, which is not supported yet.
+     * {@code Real} for a user-defined {@link Type}; {@code ValueType.UNKNOWN}
+     * for a {@link Class}, which is not supported yet. Derived from the
+     * reference (and the references it refers to).
      */
-    op ValueType toType() {
+    derived ValueType valueType get {
         TypeInference.toType(this)
     }
 }
@@ -1235,32 +1425,4 @@ class UserTypereference extends TypeReference {
      * The referred type.
      */
     refers Domain domain
-}
-
-//////////////////
-// Dependencies //
-//////////////////
-
-/*
- * Dependency of a {@link Library} on another library or model.
- */
-abstract class Dependency {
-
-}
-
-/*
- * Dependency on a library or model by its declared name, as written in the
- * header ({@code L union}; {@code flatten { A, B } union} gives one per name).
- */
-class LibraryDependency extends Dependency {
-    /*
-     * The declared name of the library or model depended on.
-     */
-    String name
-    /*
-     * The library or model of that name (a {@link Model} is a
-     * {@link Library}); null until the workspace binds it, and left null if
-     * no single file that builds declares the name.
-     */
-    refers Library library
 }

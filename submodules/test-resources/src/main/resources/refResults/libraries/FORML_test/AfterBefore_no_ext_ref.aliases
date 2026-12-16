@@ -1,0 +1,11 @@
+# Aliases of AfterBefore_no_ext_ref.mat: where it records a generated signal that no
+# name ties to it. Format and rules: Aliases in
+# compiler/src/test/.../verification/engine/verification/reference.
+
+# b1 and b2 are given in the reference model by a block of the CRML
+# library named after the variable (BooleanTable): the value
+# is the block's output y, a plain Boolean.
+#
+# generated signal   reference signal   encoding
+b1                   b1.y               BOOLEAN
+b2                   b2.y               BOOLEAN

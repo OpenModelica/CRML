@@ -1,0 +1,9 @@
+// -------------------------------------------------------------------------
+// Paths: there are no absolute paths (no leading dot).
+// -------------------------------------------------------------------------
+
+model Path7 is {
+    class Pump is { Boolean cav is external; };
+    Pump p;
+    Boolean r is .p.cav;
+};

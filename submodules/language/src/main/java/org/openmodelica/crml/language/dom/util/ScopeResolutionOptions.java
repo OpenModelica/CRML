@@ -14,7 +14,9 @@ public class ScopeResolutionOptions {
 
     public enum ResolutionStrategy {
         DEFAULT,
-        CONSTRUCTOR_BINDING
+        CONSTRUCTOR_BINDING,
+        /** A member segment of a path: {@link org.openmodelica.crml.language.scope.MemberAccessScopeStrategy}. */
+        MEMBER_ACCESS
     }
     
 }

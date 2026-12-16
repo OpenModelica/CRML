@@ -58,8 +58,8 @@ public final class BinaryOperatorTransformer implements Modelica {
         }
         Expression lhs = transformer.values().transform(ctx, op.getLhs());
         Expression rhs = transformer.values().transform(ctx, op.getRhs());
-        BuiltinType lt = op.getLhs().inferType().getBuiltinType();
-        BuiltinType rt = op.getRhs().inferType().getBuiltinType();
+        BuiltinType lt = op.getLhs().getInferredType().getBuiltinType();
+        BuiltinType rt = op.getRhs().getInferredType().getBuiltinType();
         return apply(ctx, op, lhs, rhs, lt, rt);
     }
 
@@ -211,8 +211,8 @@ public final class BinaryOperatorTransformer implements Modelica {
                 // cat takes arrays only: a single element ("e1 union S2")
                 // becomes the one-element array {e1}.
                 return call(builtinRef("cat"), integer(1),
-                    op.getLhs().inferType().isSingle() ? array(lhs) : lhs,
-                    op.getRhs().inferType().isSingle() ? array(rhs) : rhs);
+                    op.getLhs().getInferredType().isSingle() ? array(lhs) : lhs,
+                    op.getRhs().getInferredType().isSingle() ? array(rhs) : rhs);
             default:
                 throw CRMLCompilerException.unsupported(Diagnostics.unsupported(opType,
                     "this operator kind is not produced by the current AST builders", op));

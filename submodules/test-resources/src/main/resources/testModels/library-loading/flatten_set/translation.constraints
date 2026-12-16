@@ -10,10 +10,10 @@ count [CustomOperator::@container.name == "Negation"] == 1
 
 # ---- UseFlatten
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "UseFlatten"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "UseFlatten.mo"
 [TraceLink::@file == "UseFlatten.trace", kind == "MODEL_TO_CLASS"].modelica.name == "UseFlatten"
-[TraceLink::@file == "UseFlatten.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "UseFlatten.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "UseFlatten.trace", kind == "UNSUPPORTED"] == 0

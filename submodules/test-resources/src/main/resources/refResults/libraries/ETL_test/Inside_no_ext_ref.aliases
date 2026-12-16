@@ -1,0 +1,17 @@
+# Aliases of Inside_no_ext_ref.mat: where it records a generated signal that no
+# name ties to it. Format and rules: Aliases in
+# compiler/src/test/.../verification/engine/verification/reference.
+
+# b1 and b2 are given in the reference model by a block of the CRML
+# library named after the variable (BooleanTable): the value
+# is the block's output y, a plain Boolean.
+#
+# generated signal   reference signal   encoding
+b1                   b1.y               BOOLEAN
+b2                   b2.y               BOOLEAN
+
+# P1 is given in the reference model as a time locator (TimeLocatorOutput):
+# its open flag is timePeriod. Its boundary flags have the generated names.
+#
+# generated signal   reference signal   encoding
+P1.is_open           P1.timePeriod      VALUE

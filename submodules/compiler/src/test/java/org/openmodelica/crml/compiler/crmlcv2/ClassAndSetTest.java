@@ -153,8 +153,8 @@ public class ClassAndSetTest {
         TranslationResult result = new OMCv2().translateModel(model);
 
         assertTrue(result.text().contains("CRMLtoModelica.Types.CRMLPeriod P3[2] = {P1, P2};"), result.text());
-        // The one library consumer of a set has an empty body; say so.
-        assertTrue(result.diagnostics().toString().contains("setAnd"), result.diagnostics().toString());
+        // CRMLtoModelica.Blocks.setAnd has a body since PR #99: no note about it.
+        assertFalse(result.diagnostics().toString().contains("setAnd"), result.diagnostics().toString());
     }
 
     @Test

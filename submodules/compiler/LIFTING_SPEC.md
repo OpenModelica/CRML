@@ -155,7 +155,7 @@ flowchart LR
   P["Parse<br/>LiftBuilder.get<br/>x.element → ScatteredValue(data = x)"]
   M["Mixfix resolution<br/>Sequence → ComputedValue"]
   L["Link<br/>LiftBuilder.linkAll<br/>sv.method / application.lifts"]
-  T["Type<br/>Value.inferType()<br/>Value.inferSize()"]
+  T["Type<br/>Value.getInferredType()<br/>Value.getInferredSize()"]
   G["Generate<br/>crmlcv2: collect → region → Lifter"]
   P --> M --> L --> T --> G
 ```
@@ -194,7 +194,7 @@ Linking is also done inside libraries (`testModels/library-loading/lifting_in_li
 
 ### 3.3 Typing (`typing/TypeInference.java`, `typing/SizeInference.java`)
 
-`Value.inferType()` returns a `ValueType`, which is a base type plus a `Multiplicity`
+`Value.getInferredType()` returns a `ValueType`, which is a base type plus a `Multiplicity`
 (`SINGLE` or `SET`):
 
 - `ScatteredValue`: the element type of `data`. With a `method`, it is a single value: one
@@ -202,12 +202,12 @@ Linking is also done inside libraries (`testModels/library-loading/lifting_in_li
 - A `Liftable` with lifts: the per-combination result type, as a set (`lifted(…)`).
 - Aggregator `and (…)`: one value of the set's element type.
 
-`Value.inferSize()` gives the number of elements at compile time: the product of the axes'
+`Value.getInferredSize()` gives the number of elements at compile time: the product of the axes'
 sizes for a lifted application, and `PERIODS_CAPACITY = 50` for a `Periods`. The generator does
 **not** use it. Generated code always uses Modelica `size(…)` expressions, so no generated text
 contains a literal buffer size.
 
-The generator gets types from `inferType()`:
+The generator gets types from `getInferredType()`:
 - `Lifter.resultBuiltin` declares the result array from the application's inferred base type;
 - `Lifter.operandBuiltin` gives each operand's type, which the operator's type checks use;
 - `SetHandle.elementBuiltin` gives the element type of each axis.
@@ -346,7 +346,7 @@ unchanged. `transformLifted` gets the operands from the `Lifter`, calls
 - **Built-in operators**: the same `apply` switch as for scalars. A block-backed built-in
   (`tick`, `card`, `filter`) gets one instance per slot, for example
   `CRMLtoModelica.Blocks.ClockTick tick1[N]`. The result type comes from `Lifter.resultBuiltin`,
-  which is `inferType()`.
+  which is `getInferredType()`.
 - **A lift inside an operator body**: the body is generated in its own nested context. The
   region is hoisted into the operator's class, which therefore becomes a `block`
   (`library-loading/lifting_in_library/Temporal.crml`).
@@ -355,7 +355,7 @@ unchanged. `transformLifted` gets the operands from the `Lifter`, calls
 
 `BinaryOperatorTransformer.transform` sends any `BinaryOperator` with `lhs == null` to
 `aggregate`. It does not use `isAggregator()`, which also requires `rhs.isCollection()`
-(`inferType().isSet()`). Inference returns *unknown* for incomplete or untyped operands, so an
+(`getInferredType().isSet()`). Inference returns *unknown* for incomplete or untyped operands, so an
 aggregator would then fall through to the binary-operator path and fail with "a value is
 missing". Dispatching on structure alone lets `collect` report the actual problem
 (`Lift.NotACollection`).
@@ -396,7 +396,7 @@ assert on `constructKind`.
 | `Lift.Unlinked` | ERROR | the lift | A linked lift reached `ValueTransformer`. This is a compiler defect. |
 | `Lift.NoApplication` (**Experimental**) | WARNING (not yet implemented) | the lift | `.element` that is not an operand of an operator or an aggregator. |
 | `Lift.SetWhereValueExpected` | WARNING (not yet implemented) | the lifted application | A lifted application in a scalar position. |
-| `Lift.UnknownResultType` | WARNING (not yet implemented) | the application | `inferType()` cannot type the result. |
+| `Lift.UnknownResultType` | WARNING (not yet implemented) | the application | `getInferredType()` cannot type the result. |
 | `Lift.BodyModification` | WARNING (not yet implemented) | the declaration's source | A component with modifications declared in lifted mode. |
 | `Lift.UnsizedDimension` | WARNING (not yet implemented) | the declaration's source | A component with a `:` dimension declared in lifted mode. Modelica sizes `:` only from a binding, and lifting moves the binding into the loop body. |
 | `Lift.InstanceCount` | INFO | the application | `k ≥ 2` axes with per-slot components. The message gives the instance count. |
@@ -423,7 +423,7 @@ assert on `constructKind`.
 | — | Buffer the region and emit it in `close()`. | A region is all-or-nothing. A failure inside the body leaves no half-region of `_n`, `_out` or `_mask` names in the class. |
 | — | Sizes are `parameter`s computed with `size(…)`, never literals. | The generated code stays valid when a library changes its buffer size. |
 | — | Mask plus the `undefined` substitution for Boolean results. | Aggregators fold the values without consulting the mask. Later lifts still have the mask as the axis's active flag. |
-| — | Result types come from `Value.inferType()`. The `typeinference.csv` table is not loaded at runtime. | Inference lives in the model module, which the language tools share. Loading resources under TeaVM is not established. |
+| — | Result types come from `Value.getInferredType()`. The `typeinference.csv` table is not loaded at runtime. | Inference lives in the model module, which the language tools share. Loading resources under TeaVM is not established. |
 | — | Every `SetHandle`, `subscripted` and `member` call returns a new tree. | An EMF node has exactly one parent. Reusing a node moves it. |
 
 ---
@@ -545,7 +545,7 @@ Last recorded results in the local `build/test-results`:
 4. In its transformer, split the operand evaluation from an `apply(ctx, …)`. Add
    `transformLifted(Lifter l, …)`: operands through `l.operand(…)`, then
    `apply(l.body(), …)`, then `l.close(…)`.
-5. Make sure `inferType()` returns the per-combination result type, wrapped by
+5. Make sure `getInferredType()` returns the per-combination result type, wrapped by
    `TypeInference.lifted`.
 6. Add `LiftTransformationTest` cases, and an OMC model in `testModels/lifting` if the case can
    run against the current library.
