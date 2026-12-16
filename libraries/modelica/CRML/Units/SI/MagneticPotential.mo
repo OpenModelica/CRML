@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type MagneticPotential = Real(final quantity = "MagneticPotential", final unit = "A");
+type MagneticPotential = Real(final quantity = "MagneticPotential", final unit = "A") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

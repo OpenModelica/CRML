@@ -63,5 +63,10 @@ equation
         initialScale=0.1)),                                     Diagram(
        coordinateSystem(preserveAspectRatio=false,
         extent={{-160,-100},{160,100}},
-        initialScale=0.1)));
+        initialScale=0.1)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end Inside_no_ext;

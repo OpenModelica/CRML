@@ -66,4 +66,10 @@ function polygonEdgeAngles "Returns the vector of polygon edge angles"
           alpha[i] := if b >= 0 then acos(a/d) else pi - acos(a/d);
         end for;
         n := size(polygon, 1);
-      end polygonEdgeAngles;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end polygonEdgeAngles;

@@ -47,5 +47,10 @@ model Verif
         annotation(
           Icon(coordinateSystem(preserveAspectRatio = false, extent = {{-160, -40}, {180, 100}}), graphics = {Rectangle(extent = {{-160, 100}, {180, -40}}, lineColor = {28, 108, 200}), Line(points = {{-40, 28}, {0, -30}, {62, 96}}, color = {0, 127, 0}, smooth = Smooth.None, thickness = 1)}),
           Diagram(coordinateSystem(preserveAspectRatio = false, extent = {{-160, -40}, {180, 100}}), graphics = {Rectangle(extent = {{-150, 90}, {172, -30}}, lineColor = {28, 108, 200}, fillColor = {215, 215, 215}, fillPattern = FillPattern.Solid), Rectangle(extent = {{80, 80}, {158, 0}}, lineColor = {28, 108, 200}, fillColor = {170, 255, 213}, fillPattern = FillPattern.Solid), Text(extent = {{84, 14}, {156, 4}}, lineColor = {28, 108, 200}, textString = "Behavioral model"), Rectangle(extent = {{-4, 80}, {60, 0}}, lineColor = {28, 108, 200}, fillColor = {170, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-10, 12}, {64, 4}}, lineColor = {28, 108, 200}, textString = "Observation model"), Text(extent = {{116, 64}, {156, 56}}, lineColor = {28, 108, 200}, fillColor = {255, 213, 170}, fillPattern = FillPattern.Solid, textString = "I&C"), Text(extent = {{80, 64}, {120, 56}}, lineColor = {28, 108, 200}, fillColor = {255, 213, 170}, fillPattern = FillPattern.Solid, textString = "Physical"), Rectangle(extent = {{-54, 80}, {-26, 0}}, lineColor = {28, 108, 200}, fillColor = {255, 213, 170}, fillPattern = FillPattern.Solid), Text(extent = {{-76, 12}, {-4, 4}}, lineColor = {28, 108, 200}, textString = "Bindings"), Rectangle(extent = {{-140, 80}, {-72, 0}}, lineColor = {28, 108, 200}, fillColor = {255, 255, 170}, fillPattern = FillPattern.Solid), Text(extent = {{-142, 12}, {-68, 4}}, lineColor = {28, 108, 200}, textString = "Requirements model"), Text(extent = {{-66, -8}, {78, -26}}, lineColor = {28, 108, 200}, fillColor = {255, 170, 255}, fillPattern = FillPattern.Solid, textString = "Verification model")}),
-          experiment(StopTime = 100));
+          experiment(StopTime = 100),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
       end Verif;

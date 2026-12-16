@@ -27,5 +27,10 @@ equation
       points={{-13.4,60},{18,60},{18,0},{39,0},{39,4}},
       color={175,175,175},
       pattern=LinePattern.Dot,
-      thickness=0.5));
+      thickness=0.5),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end AfterFor_no_ext_wip;

@@ -43,5 +43,10 @@ equation
   b_undefined_and_undefined = CRML.Blocks.Logical4.and4(b_undefined, b_undefined);
 
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end BooleanConjunction_no_ext;

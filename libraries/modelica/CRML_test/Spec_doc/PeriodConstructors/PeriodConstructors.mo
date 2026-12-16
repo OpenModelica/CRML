@@ -54,5 +54,10 @@ equation
   connect(periods4.y, P4) annotation (Line(points={{30,-80},{68,-80},{68,-90},{
           110,-90}}, color={0,0,255}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(
-        coordinateSystem(preserveAspectRatio=false)));
+        coordinateSystem(preserveAspectRatio=false)),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end PeriodConstructors;

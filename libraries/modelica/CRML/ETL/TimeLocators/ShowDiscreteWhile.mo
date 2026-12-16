@@ -23,10 +23,14 @@ block ShowDiscreteWhile "Visualizer of a discrete time while"
         annotation(
           Icon(coordinateSystem(initialScale = 0.04), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, lineColor = {0, 0, 0}, lineThickness = 5, fillColor = {170, 213, 255}, fillPattern = FillPattern.Solid, borderPattern = BorderPattern.Raised), Ellipse(lineColor = {64, 64, 64}, fillColor = {170, 213, 255}, pattern = LinePattern.None, fillPattern = FillPattern.Sphere, extent = {{-40, -42}, {40, 40}}), Ellipse(extent = {{60, 10}, {80, -10}}, lineColor = DynamicSelect({235, 235, 235}, if y > 0.5 then {0, 255, 0} else {235, 235, 235}), fillColor = DynamicSelect({235, 235, 235}, if y > 0.5 then {0, 255, 0} else {235, 235, 235}), fillPattern = FillPattern.Solid)}),
           Diagram(coordinateSystem(initialScale = 0.04)),
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Syntax</span></b> </p>
 <blockquote><b>y</b> = <b>ShowDiscreteTimeWhile</b>(<b>tl</b> = discrete_time_while); </blockquote>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Description</span></b> </p>
 <p>Displays the time periods of a discrete <span style=\"font-family: MS Shell Dlg 2;\"><a href=\"modelica://CRML.ETL.TimeLocators.While\">While</a> block in the form of clock ticks inside the time periods of the time locator.</span></p>
-</html>"));
+</html>"),
+    version = "1.0");
       end ShowDiscreteWhile;

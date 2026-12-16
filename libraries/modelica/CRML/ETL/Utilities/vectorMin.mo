@@ -14,7 +14,10 @@ function vectorMin "Returns the smallest element of a vector"
         b := B[first];
         i := I[first];
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <h4>Syntax</h4>
 <p style=\"margin-left: 30px;\">(b, i) = v<b>ectorMin </b>(A, first, last); </p>
 <h4>Description</h4>
@@ -32,5 +35,6 @@ i = 8;
 returns 
 b = 0;
 i = 6;</pre>
-</html>"));
+</html>"),
+    version = "1.0");
       end vectorMin;

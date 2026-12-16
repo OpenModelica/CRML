@@ -18,7 +18,10 @@ function firstTrueIndex "Returns the index of the first true element of a Boolea
           end if;
         end for;
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <h4>Syntax</h4>
 <p style=\"margin-left: 40px;\"><code><b>firstTrueIndex</b>(b);</code> </p>
 <h4>Description</h4>
@@ -38,5 +41,6 @@ function firstTrueIndex "Returns the index of the first true element of a Boolea
 <p><img src=\"modelica://ReqSysPro/Resources/Images/Utilities/firstTrueIndex.png\"/></p>
 <p><br><h4>See also</h4></p>
 <p><a href=\"modelica://Modelica.Math.BooleanVectors.allTrue\">allTrue</a>, <a href=\"modelica://Modelica.Math.BooleanVectors.anyTrue\">anyTrue</a>, <a href=\"modelica://Modelica.Math.BooleanVectors.countTrue\">countTrue</a>, <a href=\"modelica://Modelica.Math.BooleanVectors.enumerate\">enumerate</a>, <a href=\"modelica://Modelica.Math.BooleanVectors.index\">index</a>, and <a href=\"modelica://Modelica.Math.BooleanVectors.oneTrue\">oneTrue</a>. </p>
-</html>"));
+</html>"),
+    version = "1.0");
       end firstTrueIndex;

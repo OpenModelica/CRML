@@ -61,7 +61,10 @@ block CheckReal
         annotation(
           Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, 100}, {100, -100}}, fillColor = {0, 0, 0}, lineThickness = 5, fillPattern = FillPattern.Solid, borderPattern = BorderPattern.Raised, lineColor = {0, 0, 0}), Rectangle(extent = {{-78, 80}, {82, -80}}, lineColor = {175, 175, 175}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Text(extent = {{-74, 32}, {74, -36}}, lineColor = {0, 0, 0}, fillColor = {28, 108, 200}, fillPattern = FillPattern.Solid, textString = boxName), Text(extent = {{-70, 72}, {70, 44}}, lineColor = {28, 108, 200}, textString = "Check"), Text(extent = {{-70, 18}, {70, -10}}, lineColor = {28, 108, 200}, textString = "real")}),
           Diagram(coordinateSystem(preserveAspectRatio = false)),
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Syntax</span></b> </p>
 <blockquote><b>y</b> = <b>CheckReal </b>(<b>u</b> = condition, <b>tl</b> = time_period, <b>func</b> = RealFunction(<b>threshold</b> = real_threshold, <b>tl </b>= tl)); </blockquote>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Description</span></b> </p>
@@ -74,5 +77,6 @@ block CheckReal
 <p><span style=\"font-family: MS Shell Dlg 2;\">The comparator to the <b>threshold</b> (e.g. &gt;, &lt;, etc.) can be chosen from the dialog box among the predefined integer comparators of the <a href=\"modelica://CRML.ETL.Requirements.Conditions.Math\">Conditions</a> package.</span></p>
 <p><br><b><span style=\"font-family: MS Shell Dlg 2;\">Example</span></b> </p>
 <p><span style=\"font-family: MS Shell Dlg 2;\">This block is demonstrated with the following <a href=\"modelica://ReqSysPro.Examples.TimeLocators.Continuous.After\">example</a>:</span></p>
-</html>"));
+</html>"),
+    version = "1.0");
       end CheckReal;

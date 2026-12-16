@@ -9,7 +9,10 @@ function sort "Sorts elements in a vector using the quick sort algorithm"
       algorithm
         (B, I) := iterativeQuickSort(A, max(first, 1), min(last, size(A, 1)));
         annotation(
-          Documentation(info = "<html>
+          Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <h4>Syntax</h4>
 <p style=\"margin-left: 30px;\">(B, I) = <b>sort </b>(A, first, last); </p>
 <h4>Description</h4>
@@ -27,5 +30,6 @@ I = { 8, 7, 6, 2, 1, 4, 9, 3, 5 };
 returns 
 B = { 1.3, 1.2, -6.7, 0, 3.6, 7.4, 20.9, -100, 5, 0.1 };
 I = { 1, 2, 7, 6, 4, 3, 5, 8, 9, 10 };</pre>
-</html>"));
+</html>"),
+    version = "1.0");
       end sort;

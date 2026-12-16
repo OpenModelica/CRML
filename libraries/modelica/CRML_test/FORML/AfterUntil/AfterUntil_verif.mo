@@ -20,5 +20,10 @@ equation
                 points={{-36,60},{64,0},{-36,-60},{-36,60}})}), experiment(
       StopTime=20,
       __Dymola_fixedstepsize=0.1,
-      __Dymola_Algorithm="Dassl"));
+      __Dymola_Algorithm="Dassl"),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end AfterUntil_verif;

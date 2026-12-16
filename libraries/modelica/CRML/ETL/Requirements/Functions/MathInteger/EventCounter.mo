@@ -76,12 +76,16 @@ block EventCounter "Event counter"
             annotation(
               Icon(coordinateSystem(preserveAspectRatio = false), graphics = {Rectangle(extent = {{-100, -100}, {100, 100}}, lineColor = {255, 127, 0}, fillColor = {255, 255, 255}, fillPattern = FillPattern.Solid), Line(points = {{-94, 0}, {66, 0}}, color = {238, 46, 47}), Line(points = {{-74, 26}, {-74, 0}}, color = {238, 46, 47}), Line(points = {{-34, 26}, {-34, 0}}, color = {238, 46, 47}), Line(points = {{26, 26}, {26, 0}}, color = {238, 46, 47}), Line(points = {{56, 26}, {56, 0}}, color = {238, 46, 47}), Line(points = {{-94, -90}, {-74, -90}, {-74, -70}, {-34, -70}, {-34, -50}, {26, -50}, {26, -30}, {56, -30}, {56, -10.0195}, {76, -10}}, color = {244, 125, 35})}),
               Diagram(coordinateSystem(preserveAspectRatio = false)),
-              Documentation(info = "<html>
+              Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    <html>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Syntax</span></b> </p>
 <blockquote><b>y</b> = <b>EventCounter</b>(<b>u</b> = condition, <b>tl</b> = time_period); </blockquote>
 <p><b><span style=\"font-family: MS Shell Dlg 2;\">Description</span></b> </p>
 <p>This blocks computes the number of event occurrences on the Boolean4 condition <b>u </b>over time period <b>tl </b>(i.e. the total number of occurrences when <b>u</b> becomes true over <b>tl</b>).</p>
 <p><br><b><span style=\"font-family: MS Shell Dlg 2;\">Example</span></b> </p>
 <p><span style=\"font-family: MS Shell Dlg 2;\">This block is demonstrated with the following <a href=\"modelica://ReqSysPro.Examples.TimeLocators.Continuous.After\">example</a>:</span></p>
-</html>"));
+</html>"),
+    version = "1.0");
           end EventCounter;

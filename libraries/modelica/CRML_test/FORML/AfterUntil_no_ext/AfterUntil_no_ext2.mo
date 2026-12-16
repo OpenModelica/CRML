@@ -38,5 +38,10 @@ equation
       pattern=LinePattern.Dot,
       thickness=0.5));
   connect(afterUntill2_1.p_after_b1_until_b2, p_after_b1_until_b2)
-    annotation (Line(points={{61,0},{102,0}}, color={0,0,255}));
+    annotation (Line(points={{61,0},{102,0}}, color={0,0,255}),
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
 end AfterUntil_no_ext2;

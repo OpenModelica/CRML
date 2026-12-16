@@ -610,7 +610,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		AliasContext aliasCtx = null;
 		Boolean isSet = (ctx.type().empty_set() != null);
 
-		var_t = ctx.type().getText();
+		// the element type, without the set marker {} of a set declaration
+		var_t = ctx.type().builtin_type() != null ? ctx.type().builtin_type().getText() : ctx.type().id().getText();
 
 		if (types_mapping.containsKey(var_t))
 			mapped_t = types_mapping.get(var_t);
@@ -623,7 +624,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 			mapped_t = var_t;
 		}
 
-		if (isSet)
+		// an external set keeps its element type, it is declared as an array below
+		if (isSet && ctx.is_external == null)
 			mapped_t += " [:] ";
 
 		if (ctx.exp() != null) {
@@ -692,7 +694,8 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 				ctx.exp().getStart(), ctx.exp().getStop(), ctx.type().getStart(), ctx.type().getStop());
 		}
 
-		if (this.types_mapping.containsValue(mapped_t)) {
+		// a set is registered with its element type, so that the members of its elements are found
+		if (this.types_mapping.containsValue(mapped_t) || (isSet && ctx.is_external == null)) {
 			variableTable.putVariable(ctx.id().getText(), var_t, isSet, prefix);
 			variableTable.putlocalVariable(ctx.id().getText(), var_t, isSet);
 		} else {
@@ -703,13 +706,21 @@ public class crmlVisitorImpl extends crmlBaseVisitor<Value> {
 		if (ctx.is_external == null)
 			var_to_val.put(ctx.id().getText(), v.getValue());
 
-		buffer.append(mapped_t + " ");
-		buffer.append(ctx.id().getText());
-
-		// TODO fix set variables
+		String name = ctx.id().getText();
+		if (isSet && ctx.is_external != null) {
+			// An external set is filled by the set binding of a verification configuration:
+			// the number of elements is a parameter and each element is an array element.
+			String sizeName = name + "_n";
+			buffer.append("parameter Integer " + sizeName + "(min = 0) = 0 \"Number of elements of external set "
+					+ name + "\";\n");
+			buffer.append(mapped_t + " " + name + "[" + sizeName + "]");
+		} else {
+			buffer.append(mapped_t + " ");
+			buffer.append(name);
+		}
 
 		if (saveExtrnal && ctx.is_external != null)
-			external_variables.add(mapped_t + " " + ctx.id().getText() + "\n");
+			external_variables.add(mapped_t + (isSet ? "[:]" : "") + " " + name + "\n");
 
 		if (v != null) {
 			if (!v.type.equals("new")) // check that it is not a constructor

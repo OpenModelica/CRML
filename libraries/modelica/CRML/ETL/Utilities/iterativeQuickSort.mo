@@ -52,4 +52,10 @@ function iterativeQuickSort "Quick sort algorithm"
             stack[n, 2] := r;
           end if;
         end while;
-      end iterativeQuickSort;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end iterativeQuickSort;

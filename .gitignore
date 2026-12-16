@@ -33,3 +33,4 @@ src/main/antlr/grammar/.antlr/
 .vscode/
 !vscode-extension/.vscode/
 
+.DS_Store

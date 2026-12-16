@@ -1,3 +1,6 @@
 within CRML.Units.nonSI;
 
-type Power_kW = Real(final quantity = "Power", final unit = "kW");
+type Power_kW = Real(final quantity = "Power", final unit = "kW") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");

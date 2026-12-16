@@ -7,4 +7,10 @@ function and3 "Boolean3 and operator"
         output Boolean3 y;
       algorithm
         y := Logical3.TruthTables.and3[Integer(x1), Integer(x2)];
-      end and3;
+      annotation(
+    Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "),
+    version = "1.0");
+end and3;

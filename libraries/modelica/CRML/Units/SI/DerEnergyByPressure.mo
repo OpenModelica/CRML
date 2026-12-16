@@ -1,3 +1,6 @@
 within CRML.Units.SI;
 
-type DerEnergyByPressure = Real(final unit = "J.m.s2/kg");
+type DerEnergyByPressure = Real(final unit = "J.m.s2/kg") annotation(Documentation(info = "
+## Copyright © EDF 2026 - CurrentYear   
+## CRML Modelica Library Version 1.0   
+    "), version = "1.0");
