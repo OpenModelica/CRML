@@ -728,7 +728,32 @@ gets it as a binding:
 
 A member with no value at all is an error in the model at instantiation
 ("Failed to deduce dimension"), as the warning of `ConstructorArguments`
-announces. Sets of objects in classes are left as they were (section 11.3).
+announces. Sets of objects in classes are left as they were (section 11.3),
+except external ones (section 11.2a).
+
+### 11.2a External sets
+
+Status (2026-12-16): an external set (`Pump {} pumps is external;`), in a
+model or a class, is a size parameter and a component array of that size, as
+PR #99 translated it for OMEdit's verification models
+(`CoolingSystem_R req(pumps_n = 3)`):
+
+```modelica
+parameter Integer pumps_n(min = 0) = 0 "Number of elements of external set pumps";
+Pump_R pumps[pumps_n];
+```
+
+The size parameter `<name>_n` is reserved in the scope of the set; a variable
+of that name is reported as `ExternalSet.SizeParameter`. A path through one
+such array, or through a set member of the model itself, is a projection of
+the array: `pumps.R2` is `SetHandle.projected(pumps, [R2])`, whose element `k`
+is `pumps[k].R2`, for the aggregators (`and pumps.R2` folds over
+`pumps[i].R2`) and for lifting (`pumps.inOperation.element`). The last segment
+must be a value. An empty set gives the aggregator's value for no elements
+(`undefined` for `and`).
+
+A model whose only declarations without a definition are externals, or
+objects (`Station s is new Station`), is not `partial`.
 
 ### 11.3 What is rejected
 
@@ -738,7 +763,7 @@ enclosing declaration:
 
 | Construct | Diagnostic |
 |---|---|
-| A path through a set of objects (`sys.pumps.nocav`), or whose value is a set of objects (`p1.valves`) | `Path.SetOfObjects` |
+| A path through a set of objects other than an external set or a set member of the model (`sys.pumps.nocav` with `pumps` a non-external member of a class), through two sets (`pumps.valves.open`), or whose value is a set of objects (`p1.valves`) | `Path.SetOfObjects` |
 | A path whose value is an object (`Pump b is sys.main;`, `'hot' sys.main`) | `Path.ObjectValue` |
 | An operator with an object parameter (`Operator [ Boolean ] 'hot' Pump p = p.temp > 80;`), and its calls | `CustomOperator.ObjectParameter` |
 
@@ -772,8 +797,9 @@ not change:
 
 ### 11.5 Not part of this task
 
-- Sets of objects: component arrays (sized by a parameter), literals of named
-  objects (expanded member by member), flattening, `card`.
+- Sets of objects other than external sets (section 11.2a): literals of
+  named objects (expanded member by member), flattening, `card`, paths
+  through more than one set.
 - Objects bound to objects (`new CoolingSystem (main is p1)` gives
   `sys(main = p1)`, which Modelica rejects), and constructors overriding a
   member the class defines (an equation and a modification).

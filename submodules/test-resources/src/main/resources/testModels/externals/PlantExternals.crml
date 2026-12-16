@@ -1,0 +1,34 @@
+// External variables and external sets, at the top level and in classes,
+// for the externals file (--externals-json) and the translation of external
+// sets (a size parameter <name>_n and an array of that size).
+model PlantExternals is {
+	class Valve is {
+		Boolean open is external;
+	};
+
+	class Pump is {
+		Boolean inOperation is external;
+		Real speed is external;
+		Valve {} valves is external;
+		Boolean running is inOperation;
+		Boolean valvesOpen is and valves.open;
+	};
+
+	class Station is {
+		Pump {} pumps is external;
+		Boolean ok is and pumps.running;
+	};
+
+	Boolean alarm is external;
+	Real temperature is external;
+	Boolean {} flags is external;
+	Pump {} pumps is external;
+	Station station is new Station;
+
+	Boolean allRunning is and pumps.running;
+	Boolean anyFlag is or flags;
+	Boolean stationOk is station.ok;
+	Boolean noAlarm is not alarm;
+	Boolean allOpen is and pumps.valvesOpen;
+	Boolean noneIdle is and (not pumps.inOperation.element);
+};

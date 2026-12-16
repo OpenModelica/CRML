@@ -9,7 +9,7 @@ count [Class::@container.name == "Equipment"] == 1
 
 # ---- UseClass
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "UseClass"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "UseClass.mo"
 [TraceLink::@file == "UseClass.trace", kind == "MODEL_TO_CLASS"].modelica.name == "UseClass"
 [TraceLink::@file == "UseClass.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false

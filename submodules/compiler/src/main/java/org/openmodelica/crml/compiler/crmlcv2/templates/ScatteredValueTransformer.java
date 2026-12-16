@@ -1,7 +1,12 @@
 package org.openmodelica.crml.compiler.crmlcv2.templates;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.emf.ecore.EObject;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
+import org.openmodelica.crml.compiler.crmlcv2.ExternalSets;
+import org.openmodelica.crml.model.metamodel.MemberSegment;
 import org.openmodelica.crml.compiler.crmlcv2.SetHandle;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
@@ -80,12 +85,32 @@ public final class ScatteredValueTransformer implements Modelica {
             VariableReference reference = (VariableReference) v;
             Variable variable = reference.getVariable();
             if (reference.getNext() != null && v.getInferredType().isSet()) {
-                // A path to a set of values held by single objects (sys.main.flags):
-                // the array member, declared with its element type by ClassTransformer.
                 transformer.paths().checkValue(reference);
                 Variable last = PathSupport.lastVariable(reference);
+                Reference<ClassDefinition> lastType = transformer.types().resolve(ctx, last.getDomain());
+                int set = transformer.paths().setSegment(reference);
+                if (set >= 0) {
+                    // A path through a set of objects (pumps.nocav): the members
+                    // after the set, taken of every element of its array.
+                    List<String> members = new ArrayList<String>();
+                    List<MemberSegment> segments = reference.getSegments();
+                    for (int j = set; j < segments.size(); j++) {
+                        members.add(segments.get(j).getMember().getName());
+                    }
+                    return SetHandle.projected(transformer.paths().prefix(ctx, reference, set + 1), members,
+                        lastType, elementBuiltin(v));
+                }
+                // A path to a set of values held by single objects (sys.main.flags):
+                // the array member, declared with its element type by ClassTransformer.
+                return SetHandle.array(transformer.paths().reference(ctx, reference), lastType, elementBuiltin(v));
+            }
+            if (reference.getNext() == null && variable != null && Boolean.TRUE.equals(variable.getCollection())
+                    && !(variable.getDefinition() instanceof Set<?>)
+                    && (ExternalSets.isExternalSet(variable) || PathSupport.classOf(variable) == null)) {
+                // A set variable without a set literal, external ("Boolean {} S is
+                // external") or computed: an array of its declared element type.
                 return SetHandle.array(transformer.paths().reference(ctx, reference),
-                    transformer.types().resolve(ctx, last.getDomain()), elementBuiltin(v));
+                    transformer.types().resolve(ctx, variable.getDomain()), elementBuiltin(v));
             }
             if (reference.getNext() == null && variable != null && variable.getDefinition() instanceof Set<?>) {
                 // Declared as an array of its element type by VariableTransformer.

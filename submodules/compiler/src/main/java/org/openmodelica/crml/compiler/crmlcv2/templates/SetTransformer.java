@@ -20,10 +20,9 @@ import org.openmodelica.crml.modelica.build.Modelica;
 /**
  * A CRML set becomes a Modelica array.
  *
- * <p>{@code CRMLtoModelica.Blocks.setAnd} is the library's one set consumer and
- * takes {@code Types.Boolean4[:]}, which is the shape produced here - but its
- * equation section is empty, so a model that relies on it computes nothing.
- * That is recorded as an INFO rather than silently emitted.
+ * <p>The aggregators ({@code and S}, {@code or S}) do not use the library's
+ * {@code CRMLtoModelica.Blocks.setAnd}: they fold over the array in the
+ * generated model (BinaryOperatorTransformer), with the same Boolean4 result.
  */
 public final class SetTransformer implements Modelica {
 
@@ -43,9 +42,6 @@ public final class SetTransformer implements Modelica {
             }
             elements.add(transformer.values().transform(ctx, (Value) element));
         }
-        ctx.report(Diagnostics.info("Set",
-            "emitted as an array; its intended consumer CRMLtoModelica.Blocks.setAnd has an "
-            + "empty equation section, so anything reading this set computes nothing", set));
         return array(elements);
     }
 

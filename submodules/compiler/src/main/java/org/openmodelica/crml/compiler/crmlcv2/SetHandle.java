@@ -1,5 +1,9 @@
 package org.openmodelica.crml.compiler.crmlcv2;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.openmodelica.crml.compiler.crmlcv2.util.ModelicaTypes;
 import org.openmodelica.crml.model.metamodel.BuiltinType;
@@ -23,10 +27,10 @@ import org.openmodelica.crml.modelica.build.Modelica;
  * <p>Every accessor returns a new tree on each call, so a result can be put
  * anywhere in the Modelica object model without stealing it from another place.
  *
- * <p><b>Temporary design, to be reworked.</b> The three kinds are factory
+ * <p><b>Temporary design, to be reworked.</b> The four kinds are factory
  * methods over one class on purpose, to keep this small until the lifting
  * generator has been evaluated. Open for that evaluation: whether the kinds
- * should be subclasses, whether attribute projection ({@code set.attr.element})
+ * should be subclasses, whether attribute projection ({@link #projected}, {@code set.attr.element})
  * fits as a decorator on {@link #element}, and whether {@link #size()} can
  * always be {@code size(values(), 1)}.
  */
@@ -35,7 +39,8 @@ public final class SetHandle implements Modelica {
     private enum Kind {
         ARRAY,
         PERIODS,
-        LIFTED
+        LIFTED,
+        PROJECTED
     }
 
     private static final String PERIOD_FIELD = "period";
@@ -48,15 +53,23 @@ public final class SetHandle implements Modelica {
     private final ComponentReference size;
     private final Reference<ClassDefinition> elementType;
     private final BuiltinType elementBuiltin;
+    /** The members taken of each element of a projected array, in order; empty for the other kinds. */
+    private final List<String> members;
 
     private SetHandle(Kind kind, ComponentReference base, ComponentReference mask, ComponentReference size,
             Reference<ClassDefinition> elementType, BuiltinType elementBuiltin) {
+        this(kind, base, mask, size, elementType, elementBuiltin, Collections.<String>emptyList());
+    }
+
+    private SetHandle(Kind kind, ComponentReference base, ComponentReference mask, ComponentReference size,
+            Reference<ClassDefinition> elementType, BuiltinType elementBuiltin, List<String> members) {
         this.kind = kind;
         this.base = base;
         this.mask = mask;
         this.size = size;
         this.elementType = elementType;
         this.elementBuiltin = elementBuiltin;
+        this.members = members;
     }
 
     /**
@@ -94,6 +107,28 @@ public final class SetHandle implements Modelica {
         return new SetHandle(Kind.LIFTED, values, mask, size, elementType, elementBuiltin);
     }
 
+    /**
+     * A member of every element of an array of objects: {@code size(a, 1)},
+     * {@code a[k].m1.m2}, always active. The whole array of values is
+     * {@code a.m1.m2}, which Modelica allows on an array of components. This
+     * is the path {@code a.m1.m2} of CRML with {@code a} a set of objects
+     * (PATH_ACCESS_SPEC.md, section 5): the member must be subscripted
+     * through the array, {@code a[k].m1}, never {@code a.m1[k]}.
+     *
+     * @param array the array of objects
+     * @param members the members taken of each element, at least one
+     * @param elementType the Modelica type of the last member
+     * @param elementBuiltin the CRML type of the last member, or null if unknown
+     */
+    public static SetHandle projected(ComponentReference array, List<String> members,
+            Reference<ClassDefinition> elementType, BuiltinType elementBuiltin) {
+        if (members.isEmpty()) {
+            throw new IllegalArgumentException("a projection takes at least one member");
+        }
+        return new SetHandle(Kind.PROJECTED, array, null, null, elementType, elementBuiltin,
+            Collections.unmodifiableList(new ArrayList<String>(members)));
+    }
+
     /** The number of slots. */
     public Expression size() {
         switch (kind) {
@@ -108,7 +143,7 @@ public final class SetHandle implements Modelica {
 
     /** The element in slot {@code k}; {@code k} becomes part of the result. */
     public Expression element(Expression k) {
-        return kind == Kind.PERIODS ? subscripted(member(base, PERIOD_FIELD), k) : subscripted(base, k);
+        return kind == Kind.PERIODS ? subscripted(member(base, PERIOD_FIELD), k) : project(subscripted(base, k));
     }
 
     /**
@@ -128,7 +163,16 @@ public final class SetHandle implements Modelica {
 
     /** The whole array of elements. */
     public Expression values() {
-        return kind == Kind.PERIODS ? member(base, PERIOD_FIELD) : EcoreUtil.copy(base);
+        return kind == Kind.PERIODS ? member(base, PERIOD_FIELD) : project(EcoreUtil.copy(base));
+    }
+
+    /** {@code reference} followed by the {@link #members} of a projection; unchanged for the other kinds. */
+    private ComponentReference project(ComponentReference reference) {
+        ComponentReference result = reference;
+        for (String name : members) {
+            result = member(result, name);
+        }
+        return result;
     }
 
     /** The whole array of {@link #active} flags, or null if there is no such array. */

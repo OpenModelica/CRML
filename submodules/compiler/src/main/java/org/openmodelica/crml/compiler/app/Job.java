@@ -17,12 +17,15 @@ import org.eclipse.emf.ecore.resource.Resource;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.OMCv2;
 import org.openmodelica.crml.compiler.crmlcv2.TranslationResult;
+import org.openmodelica.crml.compiler.externals.ExternalsExtractor;
+import org.openmodelica.crml.compiler.externals.ExternalsJson;
 import org.openmodelica.crml.language.pretty.PrettyPrint;
 import org.openmodelica.crml.language.util.Parser;
 import org.openmodelica.crml.language.workspace.CrmlDiagnostic;
 import org.openmodelica.crml.language.workspace.CrmlResource;
 import org.openmodelica.crml.language.workspace.CrmlWorkspace;
 import org.openmodelica.crml.language.workspace.SourcePosition;
+import org.openmodelica.crml.model.metamodel.Library;
 import org.openmodelica.crml.model.metamodel.Model;
 
 /** A file to compile, the file its Modelica is written to, and the compilation itself. */
@@ -92,7 +95,11 @@ final class Job {
     static List<Job> prepare(Path input, List<Path> sources, Path outputDirectory) {
         List<Job> jobs = new ArrayList<>(sources.size());
         for (Path source : sources) {
-            Path relative = source.equals(input) ? source.getFileName() : input.relativize(source);
+            // A file given directly gets a directory of its own, <name>/<name>.mo, as
+            // with the legacy compiler: OMEdit reads the result from there.
+            Path relative = source.equals(input)
+                    ? source.getFileName().resolveSibling(stem(source)).resolve(source.getFileName())
+                    : input.relativize(source);
             jobs.add(new Job(source, outputDirectory.resolve(moName(relative))));
         }
         return jobs;
@@ -100,11 +107,16 @@ final class Job {
 
     /** {@code a/b/Name.crml} to {@code a/b/Name.mo}. */
     private static Path moName(Path crml) {
+        return crml.resolveSibling(stem(crml) + ".mo");
+    }
+
+    /** {@code a/b/Name.crml} to {@code Name}; a name without the extension is kept whole. */
+    private static String stem(Path crml) {
         String name = crml.getFileName().toString();
         if (name.endsWith(CRML_EXTENSION)) {
             name = name.substring(0, name.length() - CRML_EXTENSION.length());
         }
-        return crml.resolveSibling(name + ".mo");
+        return name;
     }
 
     /**
@@ -136,6 +148,12 @@ final class Job {
             reportAll(err, resource.getDiagnostics(), config.stacktrace());
             if (!resource.getDiagnostics(CrmlDiagnostic.Severity.ERROR).isEmpty()) {
                 return Outcome.FAILED;
+            }
+
+            // Before the translation, so that a model translated with errors
+            // still has its externals file, as with the legacy compiler.
+            if (config.externalsJson() && root instanceof Library) {
+                writeExternals((Library) root, config.verbose() ? out : null);
             }
 
             if (!(root instanceof Model)) {
@@ -187,6 +205,26 @@ final class Job {
             }
         }
         return resource.getRoot();
+    }
+
+    /**
+     * Writes {@code <name>_externals.json} next to {@link #target}.
+     *
+     * @param out where to name the file written, or null
+     */
+    private void writeExternals(Library root, PrintStream out) throws IOException {
+        String moName = target.getFileName().toString();
+        String name = moName.endsWith(".mo") ? moName.substring(0, moName.length() - ".mo".length()) : moName;
+        Path file = target.resolveSibling(name + ExternalsJson.FILE_SUFFIX);
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        String json = ExternalsJson.write(ExternalsExtractor.extract(root, source.getFileName().toString()));
+        Files.write(file, json.getBytes(StandardCharsets.UTF_8));
+        if (out != null) {
+            out.println(source + " -> " + file);
+        }
     }
 
     private void write(String modelica, String within) throws IOException {

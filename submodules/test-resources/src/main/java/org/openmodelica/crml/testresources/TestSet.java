@@ -52,6 +52,12 @@ public final class TestSet {
     /** Paths to members of objects ({@code sys.main.cav}), for translation. */
     public static final TestSet PATH_COMPILATION = of("path-compilation");
     /**
+     * External variables and external sets, for the externals file
+     * ({@code --externals-json}); a model may come with its expected file,
+     * {@code <name>_externals.json}.
+     */
+    public static final TestSet EXTERNALS = of("externals");
+    /**
      * Models spread over several files; each case is a subfolder, loaded as
      * its own library path (see {@link #cases()}).
      */

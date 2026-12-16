@@ -11,10 +11,10 @@ count [CustomOperator::@container.name == "Lib"] == 1
 
 # ---- UseLib
 
-# Its class, partial: x is external.
+# Its class, not partial: x is external, bound from outside (PR #99).
 [Model::name == "UseLib"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "UseLib.mo"
 [TraceLink::@file == "UseLib.trace", kind == "MODEL_TO_CLASS"].modelica.name == "UseLib"
-[TraceLink::@file == "UseLib.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "UseLib.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # No unresolved name in the Modelica, no reference into another model's class.
 count [Reference::@file == "UseLib.mo", reason == "UNRESOLVED", rawText != ""] == 0

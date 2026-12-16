@@ -10,10 +10,10 @@ count [CustomOperator::@container.name == "Negation"] == 1
 
 # ---- UseTwo
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "UseTwo"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "UseTwo.mo"
 [TraceLink::@file == "UseTwo.trace", kind == "MODEL_TO_CLASS"].modelica.name == "UseTwo"
-[TraceLink::@file == "UseTwo.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "UseTwo.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "UseTwo.trace", kind == "UNSUPPORTED"] == 0

@@ -1,4 +1,4 @@
-package org.openmodelica.crml.compiler;
+package org.openmodelica.crml.compiler.externals;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,14 +14,15 @@ import crml.language.grammar.crmlParser.VaraibleElementContext;
 import crml.language.grammar.crmlParser.Var_defContext;
 
 /**
- * Writes the external variables, the external sets and the requirements of a CRML model as JSON.
+ * The externals export of PR #99, on the parse tree, as it was in the legacy
+ * compiler ({@code crml.compiler.ExternalsExport} on main), adapted to the
+ * labelled alternatives of the current grammar only.
  *
- * The bindings editor of OMEdit reads this file to know which classes declare external variables,
- * which external sets have to be filled by a set binding, and which requirements the generated
- * verification model has to report. It works on the parse tree only, so it does not depend on the
- * translation to Modelica succeeding.
+ * <p>Test oracle: {@link ExternalsJsonTest} checks that {@link ExternalsJson}
+ * of {@link ExternalsExtractor}, which works on the object model, gives the
+ * same text on every test model. Do not change its rules or its output.
  */
-public class ExternalsExport {
+public class LegacyExternalsExport {
 
   /** One declared variable: name, element type, set marker, source line. */
   static class Variable {
@@ -61,7 +62,7 @@ public class ExternalsExport {
     return type.equals("Boolean") || type.equals("Requirement");
   }
 
-  public ExternalsExport(crmlParser.DefinitionContext definition) {
+  public LegacyExternalsExport(crmlParser.DefinitionContext definition) {
     collect(definition);
   }
 

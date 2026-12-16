@@ -9,10 +9,10 @@ count [CustomOperator::@container.name == "Logic"] == 1
 
 # ---- UseNothing
 
-# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound).
+# Its class, and whether it is partial (it is when a variable it has, own or inherited, is unbound and is neither external nor an object: externals are bound from outside, PR #99).
 [Model::name == "UseNothing"].@referrers[TraceLink::kind == "MODEL_TO_CLASS"].modelica.@file == "UseNothing.mo"
 [TraceLink::@file == "UseNothing.trace", kind == "MODEL_TO_CLASS"].modelica.name == "UseNothing"
-[TraceLink::@file == "UseNothing.trace", kind == "MODEL_TO_CLASS"].modelica.partial == true
+[TraceLink::@file == "UseNothing.trace", kind == "MODEL_TO_CLASS"].modelica.partial == false
 
 # Nothing dropped, at any depth; no unresolved name, no reference into another model's class.
 count [TraceLink::@file == "UseNothing.trace", kind == "UNSUPPORTED"] == 0

@@ -21,13 +21,20 @@ public final class CRMLCompilerConfig {
     /** Name the program is called by in the usage text. */
     public static final String PROGRAM_NAME = "crmlc";
 
+    // Strings, not Paths: a pair of quotes around a path is removed first (see unquote).
     @Parameter(description = "<.crml files or directories>")
-    private List<Path> inputs = new ArrayList<>();
+    private List<String> inputs = new ArrayList<>();
 
     @Parameter(names = { "-o", "--output" },
             description = "Directory the .mo files are written to. A file given directly is written as "
-                    + "<output>/<name>.mo; the files found in a directory keep their path relative to it.")
-    private Path outputDirectory = Paths.get("generated");
+                    + "<output>/<name>/<name>.mo; the files found in a directory keep their path relative to it.")
+    private String outputDirectory = "generated";
+
+    @Parameter(names = "--externals-json",
+            description = "Write <model>_externals.json next to the generated .mo file: the classes with their "
+                    + "external variables and requirements, the external sets and the top level requirements. "
+                    + "Used by the bindings editor of OMEdit.")
+    private boolean externalsJson = false;
 
     @Parameter(names = "--within",
             description = "Package the generated classes are placed in, written as the 'within' clause. "
@@ -76,7 +83,7 @@ public final class CRMLCompilerConfig {
                 .build()
                 .parse(args);
         // JCommander passes an unknown option to the main parameter as an input.
-        for (Path input : config.inputs) {
+        for (Path input : config.inputs()) {
             if (input.toString().startsWith("-") && !Files.exists(input)) {
                 throw new ParameterException("Unknown option: " + input);
             }
@@ -101,11 +108,33 @@ public final class CRMLCompilerConfig {
 
     /** The files and directories named on the command line, in order. */
     public List<Path> inputs() {
-        return inputs;
+        List<Path> paths = new ArrayList<>(inputs.size());
+        for (String input : inputs) {
+            paths.add(Paths.get(unquote(input)));
+        }
+        return paths;
     }
 
     public Path outputDirectory() {
-        return outputDirectory;
+        return Paths.get(unquote(outputDirectory));
+    }
+
+    /** Whether to write {@code <model>_externals.json} next to each generated {@code .mo} file. */
+    public boolean externalsJson() {
+        return externalsJson;
+    }
+
+    /**
+     * The path without one pair of double quotes around it. OMEdit passes
+     * quoted paths through QProcess, which does not remove them as a shell
+     * would; the legacy compiler removed them from its inputs.
+     */
+    static String unquote(String path) {
+        String trimmed = path.trim();
+        if (trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+            return trimmed.substring(1, trimmed.length() - 1);
+        }
+        return path;
     }
 
     /** The package of the {@code within} clause; empty for the top level. */

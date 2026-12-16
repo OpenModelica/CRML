@@ -2,6 +2,7 @@ package org.openmodelica.crml.compiler.crmlcv2.templates;
 
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
+import org.openmodelica.crml.compiler.crmlcv2.ExternalSets;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.model.base.PathSupport;
@@ -65,6 +66,7 @@ public final class ClassTransformer implements Modelica {
         for (Variable variable : clazz.getVariables()) {
             body.reserveName(variable.getName());
         }
+        VariableTransformer.reserveSizeParameters(body, clazz.getVariables());
         for (Variable variable : clazz.getVariables()) {
             declare(body, variable);
         }
@@ -100,6 +102,11 @@ public final class ClassTransformer implements Modelica {
             return;
         }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
+        if (ExternalSets.isExternalSet(variable)) {
+            // A size parameter and an array of that size, as in a model.
+            transformer.variables().declareExternalSet(ctx, variable, declaredType);
+            return;
+        }
 
         Expression definition = null;
         if (variable.getDefinition() != null && !ValueTransformer.isDeclarationOnly(variable.getDefinition())) {

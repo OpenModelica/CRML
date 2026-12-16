@@ -1,9 +1,12 @@
 package org.openmodelica.crml.compiler.crmlcv2.templates;
 
 import org.openmodelica.crml.compiler.crmlcv2.Diagnostic;
+import org.openmodelica.crml.compiler.crmlcv2.Diagnostics;
+import org.openmodelica.crml.compiler.crmlcv2.ExternalSets;
 import org.openmodelica.crml.compiler.crmlcv2.TransformationContext;
 import org.openmodelica.crml.compiler.crmlcv2.util.CRMLCompilerException;
 import org.openmodelica.crml.compiler.crmlcv2.templates.value.ConstructorTransformer;
+import org.openmodelica.crml.model.metamodel.BuiltinType;
 import org.openmodelica.crml.model.metamodel.ConstructorValue;
 import org.openmodelica.crml.model.metamodel.Set;
 import org.openmodelica.crml.model.metamodel.Value;
@@ -37,6 +40,10 @@ public final class VariableTransformer implements Modelica {
             return;
         }
         Reference<ClassDefinition> declaredType = transformer.types().resolve(ctx, variable.getDomain());
+        if (ExternalSets.isExternalSet(variable)) {
+            declareExternalSet(ctx, variable, declaredType);
+            return;
+        }
 
         // TODO(units): an external variable with a unit (is external [bar], see
         // Variable.getExternalUnit) is given in that unit; convert it to the declared
@@ -69,6 +76,59 @@ public final class VariableTransformer implements Modelica {
             declaration.getArrayDimensions().add(dimension(size == null ? null : integer(size)));
         }
         ctx.declare(declaration, variable);
+    }
+
+    /**
+     * An external set, {@code T {} s is external;}, as a size parameter and an
+     * array of that size (see {@link ExternalSets}):
+     *
+     * <pre>
+     * parameter Integer s_n(min = 0) = 0 "Number of elements of external set s";
+     * T s[s_n];
+     * </pre>
+     *
+     * The same in a model and in a class. The verification model sets
+     * {@code s_n} and binds the members of {@code s[i]}.
+     *
+     * @param elementType the Modelica type of an element: the declared domain
+     */
+    void declareExternalSet(TransformationContext ctx, Variable variable, Reference<ClassDefinition> elementType) {
+        String sizeName = ExternalSets.sizeParameterName(variable);
+        ComponentDeclaration size = parameter(transformer.types().builtinReference(BuiltinType.INTEGER), sizeName,
+            integer(0));
+        size.getModifications().add(mod("min", integer(0)));
+        size.setComment(ExternalSets.sizeParameterComment(variable));
+        ctx.declare(size, variable);
+
+        ComponentDeclaration set = component(elementType, variable.getName());
+        set.getArrayDimensions().add(dimension(ref(sizeName)));
+        ctx.declare(set, variable);
+    }
+
+    /**
+     * Reserves the size parameter names of the external sets among
+     * {@code variables}, the members of one class or model, whose names are
+     * already reserved. A size parameter name that is also the name of one of
+     * these variables is reported: it cannot be renamed, since the
+     * verification model sets it by name.
+     */
+    static void reserveSizeParameters(TransformationContext ctx, Iterable<Variable> variables) {
+        java.util.Set<String> names = new java.util.HashSet<String>();
+        for (Variable variable : variables) {
+            names.add(variable.getName());
+        }
+        for (Variable variable : variables) {
+            if (!ExternalSets.isExternalSet(variable)) {
+                continue;
+            }
+            String sizeName = ExternalSets.sizeParameterName(variable);
+            if (names.contains(sizeName)) {
+                ctx.report(Diagnostics.error("ExternalSet.SizeParameter",
+                    "the size parameter '" + sizeName + "' of external set '" + variable.getName()
+                    + "' has the name of another variable; rename one of them", variable));
+            }
+            ctx.reserveName(sizeName);
+        }
     }
 
     /**
