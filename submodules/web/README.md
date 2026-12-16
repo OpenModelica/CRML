@@ -92,5 +92,6 @@ node submodules/web/test/compare.mjs submodules/web/build/generated/teavm/wasm-g
 ```
 
 translates every test model on the JVM, with `org.openmodelica.crml.compiler.util.TranslateModels` from the compiler's tests, and
-with `crml.js` and `crml.wasm` (Node.js 22 or later), and checks that the results are the same. Models that fail
+with `crml.js` and `crml.wasm` (Node.js 24 or later: Node.js 22 compares, but its V8 then does not exit after
+loading `crml.wasm`, for minutes), and checks that the results are the same. Models that fail
 count as the same when they fail in both.

@@ -77,6 +77,9 @@ jobs:
   web:
 
     runs-on: ubuntu-latest
+    # The job takes ~2 minutes; a translator that hangs fails it instead of
+    # running for GitHub's default of 6 hours.
+    timeout-minutes: 20
 
     steps:
     - uses: actions/checkout@v7
@@ -89,7 +92,9 @@ jobs:
           cache: 'gradle'
     - uses: actions/setup-node@v7
       with:
-          node-version: '22'
+          # Not 22: its V8 does not exit after loading crml.wasm, for minutes
+          # after the comparison has finished.
+          node-version: '24'
 
     - name: build the crml-compiler for web browsers
       run: ./gradlew :web:web
