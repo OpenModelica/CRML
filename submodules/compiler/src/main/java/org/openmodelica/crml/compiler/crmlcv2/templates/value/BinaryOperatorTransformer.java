@@ -204,9 +204,7 @@ public final class BinaryOperatorTransformer implements Modelica {
                 // and BooleanAtEvent.crml exercises it with a verification harness -
                 // so the semantics are defined; CRMLtoModelica.mo simply has no
                 // implementation to call.
-                throw CRMLCompilerException.unsupported(Diagnostics.unsupported(opType,
-                    "CRMLtoModelica.mo has no implementation for 'at', although CRML defines it "
-                    + "and the test corpus exercises it", op));
+                return transformAt(ctx, op, opType, lhs, rhs, lt, rt);
             case UNION:
                 // cat takes arrays only: a single element ("e1 union S2")
                 // becomes the one-element array {e1}.
@@ -397,6 +395,31 @@ public final class BinaryOperatorTransformer implements Modelica {
                 + "(realPeriodeq/realPeriodleq do not exist)", op));
         } else {
             throw CRMLCompilerException.unsupported(Diagnostics.incompatibleTypes(opType, lt, rt, op));
+        }
+    }
+
+    // --- samling (at) --------------------------------------------------------
+
+    private Expression transformAt(TransformationContext ctx, BinaryOperator op, BuiltinBinaryOperatorKind opType,
+            Expression lhs, Expression rhs, BuiltinType lt, BuiltinType rt) {
+        // "tick C >= P start" compares two Events, not two numbers.
+        Map<String, Expression> inputs = new LinkedHashMap<String, Expression>();
+        inputs.put("u", lhs);
+        inputs.put("trigger", rhs);
+        if(lt==BuiltinType.INTEGER && rt==BuiltinType.CLOCK) {
+            return transformer.blocks().instantiate(ctx, libraryRef("CRMLtoModelica.Blocks.atInteger"),
+             "atInteger", inputs, "out", rhs);
+        } else if (lt==BuiltinType.REAL && rt==BuiltinType.CLOCK) {
+            return transformer.blocks().instantiate(ctx, libraryRef("CRMLtoModelica.Blocks.atReal"),
+             "atReal", inputs, "out", rhs);
+        } else if (lt==BuiltinType.BOOLEAN && rt==BuiltinType.CLOCK) {
+            return transformer.blocks().instantiate(ctx, libraryRef("CRMLtoModelica.Blocks.atBoolean4"),
+             "atBoolean4", inputs, "out", rhs);
+        } else {
+            throw CRMLCompilerException.unsupported(Diagnostics.unsupported(opType,
+                "Operator " + opType + " is not implemented for type " + lt + "and type " + rt + ".",
+                op
+            ));
         }
     }
 }

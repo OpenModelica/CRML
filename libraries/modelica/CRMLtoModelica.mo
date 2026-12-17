@@ -39,7 +39,8 @@ end CRMLClock;
     
     end Event;
 
-    
+
+  
     record TimeLocator "Description of a time locator"
        Boolean timePeriod "Represents the different time periods of the time locator";
        Boolean timeSlot "Represents the different time slots of the time locator";
@@ -667,7 +668,41 @@ end cvBooleanToBoolean4;
       end for;
     end setAnd;
 
-
+  block atBoolean4 "Triggered sampling of Boolean4 signals"
+    input CRMLtoModelica.Types.Boolean4 u;
+    input CRMLtoModelica.Types.Boolean4 trigger;
+    output CRMLtoModelica.Types.Boolean4 out;
+  initial equation
+    out = u;
+  equation 
+    when (trigger==CRMLtoModelica.Types.Boolean4.true4) then
+      out = u;
+    end when;
+  end atBoolean4;
+  
+  block atReal"Triggered sampling of Boolean4 signals"
+    input Real u;
+    input CRMLtoModelica.Types.Boolean4 trigger;
+    output Real out;
+  initial equation
+    out = u;
+  equation 
+    when (trigger==CRMLtoModelica.Types.Boolean4.true4) then
+      out = u;
+    end when;
+  end atReal;
+  
+  block atInteger "Triggered sampling of Boolean4 signals"
+    input Integer u;
+    input CRMLtoModelica.Types.Boolean4 trigger;
+    output Integer out;
+  initial equation
+    out = u;
+  equation 
+    when (trigger==CRMLtoModelica.Types.Boolean4.true4) then
+      out = u;
+    end when;
+  end atInteger;
 
   
   end Blocks;
