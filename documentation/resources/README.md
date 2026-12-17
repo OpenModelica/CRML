@@ -54,5 +54,7 @@
 
 - Azzouzi, E., Mhenni, F., Choley,  J. -Y. and Bouskela, D. (2020). **A Multi-Stakeholders Co-Design Methodology Applied to an Insulin Pump Mechatronic System** In *Proceedings of the 21st International Conference on Research and Education in Mechatronics (REM)*, Cracow, Poland, 2020, pp. 1-6, DOI: [10.1109/REM49740.2020.9313873](https://doi.org/10.1109/REM49740.2020.9313873)
 
+- Bouissou, M., Nguyen, T. (2019). **Early Integration of Dependability Studies in the Design of Cyber-Physical Systems**. In *Proceedings of the 29th European Safety and Reliability Conference (ESREL)*, Hannover, Germany, Sept. 22-26, 2019. DOI:[10.3850/978-981-11-2724-3 0747-cd](https://rpsonline.com.sg/proceedings/9789811127243/pdf/0747.pdf)
+
 
 
