@@ -46,5 +46,9 @@
 
 - Garro, A., Tundis, A., Bouskela, D., Jardin, A., et al. (2022). **Formal requirements modeling for cyber-physical systems engineering: an integrated solution based on FORM-L and Modelica.** *Requirements Engineering*, 27, 1–30. DOI: [10.1007/s00766-021-00359-z](https://doi.org/10.1007/s00766-021-00359-z)
 
+### Case studies
+
+- Azzouzi, E., Mhenni, F., Choley,  J. -Y. and Bouskela, D. (2020). **A Multi-Stakeholders Co-Design Methodology Applied to an Insulin Pump Mechatronic System** In *Proceedings of the 21st International Conference on Research and Education in Mechatronics (REM)*, Cracow, Poland, 2020, pp. 1-6, DOI: [10.1109/REM49740.2020.9313873](https://doi.org/10.1109/REM49740.2020.9313873)
+
 
 
