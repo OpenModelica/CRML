@@ -58,5 +58,6 @@
 
 - Bouissou, M., Nguyen, T. (2019). **Early Integration of Dependability Studies in the Design of Cyber-Physical Systems**. In *Proceedings of the 29th European Safety and Reliability Conference (ESREL)*, Hannover, Germany, Sept. 22-26, 2019. DOI:[10.3850/978-981-11-2724-3 0747-cd](https://rpsonline.com.sg/proceedings/9789811127243/pdf/0747.pdf)
 
+- Nguyen, T. (2017) **The MODRIO M&S-based engineering approach applied to a Backup Power Supply (BPS)** In *Proceedings of the IEEE 14th International Conference on Networking, Sensing and Control (ICNSC)*, Calabria, Italy, 2017, pp. 708-713. DOI: [10.1109/ICNSC.2017.8000177](https://doi.org/10.1109/ICNSC.2017.8000177)
 
 
