@@ -37,6 +37,8 @@
 - Azzouzi E. (2021). **Multi-Faceted Modelling of Multi-Energy Systems : Stakeholders Coordination. Chemical and Process Engineering.** *PhD dissertation*, Paris-Saclay University, France, 2021. DOI:[
 10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6](https://dx.doi.org/10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6)
 
+- Azzouzi, E., Jardin, A., Bouskela, D., Mhenni, F., Choley, JY. (2021). **Towards a Rigorous Approach to Coordinate Stakeholders of a Multi-energy Cyber-Physical System.** In *Saka, A., et al. Advances in Integrated Design and Production. CPI 2019. Lecture Notes in Mechanical Engineering. Springer, Cham.*. DOI: [10.1007/978-3-030-62199-5_4](https://doi.org/10.1007/978-3-030-62199-5_4)
+
 - Nguyen, T. (2020). **Mastering Complexity in System Modelling and Systems Engineering**. In *Proceedings of the 14th MODPROD Workshop*, Linköping, Sweden, Feb. 4-5, 2020.
 
 ### FORM-L and Modelica initiatives to express requirements
