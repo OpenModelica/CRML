@@ -32,6 +32,10 @@
 
 - Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems.** In *2018 Annual IEEE International Systems Conference (SysCon)*, Vancouver, BC, Canada, April 23-26, 2018, pp. 1-8. DOI:[10.1109/SYSCON.2018.8369502](https://doi.org/10.1109/SYSCON.2018.8369502)**. 
 
+### Bindings principles for connecting requirements
+
+- Dong, Y., Bouskela, D., Nguyen, T., and Jardin, A. (2018). **Bindings: a New Approach for Co-simulation Applied to System Design Verification Against Requirements**. In *Proceedings of MODPROD Workshop*, Linköping, Sweden, 2019. [Slides](https://wcc.ep.liu.se/index.php/MODPROD/article/view/631/548)
+
 ### Methodology
 
 - Azzouzi E. (2021). **Multi-Faceted Modelling of Multi-Energy Systems : Stakeholders Coordination. Chemical and Process Engineering.** *PhD dissertation*, Paris-Saclay University, France, 2021. DOI:[
