@@ -16,7 +16,7 @@
 - Pop, A., Buffoni, L., Jardin, A., & Bouskela, D. (2025). **OpenModelica – The Common Requirement Modelling Language (CRML) Integration.** *MODPROD 2025* (presentation slides, published in the MODPROD workshop series), 37(19):31. [Article page](https://wcc.ep.liu.se/index.php/MODPROD/article/view/1417) · [PDF](https://wcc.ep.liu.se/index.php/MODPROD/article/download/1417/725/1981)
 
 ### Case studies
-- Mazurié, B. (2023). **Start of a new design method for a competitive Small Modular Reactor (SMR) adaptable to future uses.** KTH Master Thesis, 2023. [PDF](https://urn.kb.se/resolve?urn=urn:nbn:se:kth:diva-324714)
+- Mazurié, B. (2023). **Start of a new design method for a competitive Small Modular Reactor (SMR) adaptable to future uses.** *Master dissertation*, KTH, Sweden, 2023. [PDF](https://urn.kb.se/resolve?urn=urn:nbn:se:kth:diva-324714)
 
 - Yang, E. et al. (2025). **Standardized model-based systems engineering applied to substation automation systems testing,** In *28th International Conference and Exhibition on Electricity Distribution (CIRED 2025)*, Geneva, Switzerland, June 16-19, 2025, pp. 2151-2155, DOI:[ 10.1049/icp.2025.2055](https://doi.org/10.1016/j).
 
@@ -31,6 +31,11 @@
 ### Theoretical basis for CRML's 4-valued temporal logic
 
 - Bouskela, D., & Jardin, A. (2018). **ETL: A New Temporal Language for the Verification of Cyber-Physical Systems.** In *2018 Annual IEEE International Systems Conference (SysCon)*, Vancouver, BC, Canada, April 23-26, 2018, pp. 1-8. DOI:[10.1109/SYSCON.2018.8369502](https://doi.org/10.1109/SYSCON.2018.8369502)**. 
+
+### Methodology
+
+- Azzouzi E. (2021). **Multi-Faceted Modelling of Multi-Energy Systems : Stakeholders Coordination. Chemical and Process Engineering.** *PhD dissertation*, Paris-Saclay University, France, 2021. DOI:[
+10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6](https://dx.doi.org/10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6)
 
 ### FORM-L and Modelica initiatives to express requirements
 - Jardin, A., Bouskela, D., Nguyen, T., Ruel, N., Thomas, E., & Chastanet, L. (2011). **Modelling of System Properties in a Modelica Framework.** In *Proceedings of the 8th International Modelica Conference*, Dresden, Germany, March 20–22, 2011, pp. 579 ff. [PDF](https://ep.liu.se/ecp/063/065/ecp11063065.pdf)
