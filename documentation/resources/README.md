@@ -37,6 +37,8 @@
 - Azzouzi E. (2021). **Multi-Faceted Modelling of Multi-Energy Systems : Stakeholders Coordination. Chemical and Process Engineering.** *PhD dissertation*, Paris-Saclay University, France, 2021. DOI:[
 10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6](https://dx.doi.org/10.70675/a5b129acz8d80z43f5zabfbz7239873aaef6)
 
+- Nguyen, T. (2020). **Mastering Complexity in System Modelling and Systems Engineering**. In *Proceedings of the 14th MODPROD Workshop*, Linköping, Sweden, Feb. 4-5, 2020.
+
 ### FORM-L and Modelica initiatives to express requirements
 - Jardin, A., Bouskela, D., Nguyen, T., Ruel, N., Thomas, E., & Chastanet, L. (2011). **Modelling of System Properties in a Modelica Framework.** In *Proceedings of the 8th International Modelica Conference*, Dresden, Germany, March 20–22, 2011, pp. 579 ff. [PDF](https://ep.liu.se/ecp/063/065/ecp11063065.pdf)
 
