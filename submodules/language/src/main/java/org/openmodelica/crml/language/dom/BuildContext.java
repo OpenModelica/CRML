@@ -47,6 +47,16 @@ public interface BuildContext {
     default void link(EObject host, EStructuralFeature reference, String id) {
         link(host, reference, id, null);
     };
+
+    /**
+     * A mechanism for recording associations of categories to operators
+     * @param host
+     * @param reference
+     * @param id
+     */
+    default void associate(EObject host, EStructuralFeature reference, String id) {
+        link(host, reference, id, null);
+    };
     
     /**
      * Records that the construct at {@code at} is valid CRML that is not

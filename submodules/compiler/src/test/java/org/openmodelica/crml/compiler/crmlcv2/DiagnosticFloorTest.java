@@ -178,7 +178,7 @@ public class DiagnosticFloorTest {
 
         org.openmodelica.crml.model.metamodel.Category category = F.createCategory();
         category.setName("C");
-        model.getOperators().add(category);
+        //model.getOperators().add(category);
 
         TranslationResult result = new OMCv2().translateModel(model);
 

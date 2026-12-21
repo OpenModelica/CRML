@@ -50,6 +50,8 @@ public final class BinaryOperatorTransformer implements Modelica {
         this.transformer = transformer;
     }
 
+    // category - use getAssociatedCategories
+
     public Expression transform(TransformationContext ctx, BinaryOperator op) {
         if (op.getLhs() == null) {
             // "and (...)": no left operand, an aggregator. collect() reports an

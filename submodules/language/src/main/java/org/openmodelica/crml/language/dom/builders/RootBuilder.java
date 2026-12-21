@@ -74,7 +74,13 @@ public class RootBuilder {
                 model.getObjects().add((org.openmodelica.crml.model.metamodel.Object)res);
             } else if (res instanceof org.openmodelica.crml.model.metamodel.Operator) {
                 model.getOperators().add((org.openmodelica.crml.model.metamodel.Operator)res);
-            } else {
+            } else if (res instanceof org.openmodelica.crml.model.metamodel.Category) {
+                model.getCategories().add((org.openmodelica.crml.model.metamodel.Category)res);
+            
+            } else if (res instanceof org.openmodelica.crml.model.metamodel.CategoryAssociation) {
+                model.getAssociations().add((org.openmodelica.crml.model.metamodel.CategoryAssociation)res);
+            
+            }else {
                 builder.reportError(elemets, "Element type was not recognized:: "+ elemets.getClass().getSimpleName());
             }
         }

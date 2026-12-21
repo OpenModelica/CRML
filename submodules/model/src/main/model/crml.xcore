@@ -201,6 +201,8 @@ abstract class Operator extends NamedEntity{
      * Return type of the {@link Operator}.
      */
     contains TypeReference domain
+
+    refers CategoryAssociation [] associatedCategory opposite f
 }
 
 /*
@@ -605,12 +607,40 @@ class Event {
  * ({@code Category c = { (f1, g1), ... }}).
  * Not produced by the parser yet, and not supported by the compiler.
  */
-class Category extends Operator{
+class Category extends NamedEntity {
     // Categories are operators on operators.
     /*
      * The mapped operator.
      */
-    refers Operator f
+    contains Association[] associations
+}
+
+class Association {
+    /*
+     * {@link Element} that receives the value.
+     */
+    refers Operator orinal
+    /*
+     * {@link Value} to be assigned to the element.
+     */
+    refers Operator replaced
+}
+
+/*
+ * CategoryAssociation: an operator on operators, mapping each operator to another
+ * ({@code Category c = { (f1, g1), ... }}).
+ * Not produced by the parser yet, and not supported by the compiler.
+ */
+class CategoryAssociation extends NamedEntity{
+    // Categories are operators on operators.
+    /*
+     * The mapped operator.
+     */
+    refers Operator f opposite associatedCategory
+    /*
+     * The mapped category.
+     */
+    refers Category c
 }
 
 /*
@@ -822,6 +852,16 @@ class Model extends Library {
      * Time period in which the model is evaluated.
      */
     contains Period frame
+
+     /*
+     * Categories declared in the model.
+     */
+    contains Category[] categories
+
+    /*
+     * Category Associations declared in the model.
+     */
+    contains CategoryAssociation[] associations
 
     /*
      * Variables of the model, then those of the models it depends on that it

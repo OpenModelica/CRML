@@ -25,8 +25,11 @@ import crml.language.grammar.crmlParser.TemplateContext;
 import crml.language.grammar.crmlParser.Type_defContext;
 import crml.language.grammar.crmlParser.TypeContext;
 import crml.language.grammar.crmlParser.UninstantiatedElementContext;
-import crml.language.grammar.crmlParser.Var_defContext;
+import crml.language.grammar.crmlParser.Var_defContext; 
+import crml.language.grammar.crmlParser.AssociationElementContext;
 
+import org.openmodelica.crml.language.dom.builders.CategoryAssociationBuilder;
+import org.openmodelica.crml.language.dom.builders.CategoryDefinitionBuilder;
 import org.openmodelica.crml.language.dom.builders.ClassBuilder;
 import org.openmodelica.crml.language.dom.builders.ConstantBuilder;
 import org.openmodelica.crml.language.dom.builders.ExpressionBuilder;
@@ -70,6 +73,8 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     private final ConstantBuilder cnst = new ConstantBuilder(this);
     private final UserOperatorBuilder userop =  new UserOperatorBuilder(this);
     private final TemplateBuilder templates =  new TemplateBuilder(this);
+    private final CategoryAssociationBuilder associations = new CategoryAssociationBuilder(this);
+    private final CategoryDefinitionBuilder categories = new CategoryDefinitionBuilder(this);
 
     /** A visitor that traces what it builds in a source map of its own, without the tokens. */
     public DOMVisitor() {
@@ -277,6 +282,10 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
     }
 
     @Override public BuildResult visitCategoryElement(CategoryElementContext c) {
+        return BuildResult.wrap(categories.buildCatogory(c));
+    }
+
+    @Override public BuildResult visitAssociationElement(AssociationElementContext c) {
         return unsupported(c, "a Category");
     }
 
@@ -299,7 +308,14 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         }
         return null;
     }
-    
+
+    /** Tracks the operator reference to be linked, and records its name in the source map. */
+    @Override
+    public void associate(EObject host, EStructuralFeature reference, String id){
+        sources.recordLink(host, reference, id, null);
+        crossrefTasks.add(new LinkerTask(host, reference, id));
+    }
+
     /** Queues the reference to be linked, and records its name in the source map. */
     @Override
     public void link(EObject host, EStructuralFeature reference, String id, ScopeResolutionOptions options) {
@@ -401,6 +417,8 @@ public class DOMVisitor extends crmlBaseVisitor<BuildResult> implements BuildCon
         }
         return applied;
     }
+
+    // category - define an application task
 
     private class LinkerTask implements Function0<Boolean>{
         private final EObject source;

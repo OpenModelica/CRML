@@ -23,6 +23,7 @@ element_def
 	| operator # OperatorElement //TODO
 	| var_def # VaraibleElement //TODO
 	| category # CategoryElement //TODO
+	| association # AssociationElement 
 	;
 	
 class_def : partial='partial'? 'class' id ('is'|'=') ('{' class_var_def+ '}' extension? )';' ;
@@ -49,7 +50,7 @@ category : 'Category' id '=' '{' category_pair (',' category_pair)* '}' ';'; //T
 
 category_pair : '(' op ',' op ')'; //TODO
 
-//association : 'Category' empty_set c_set=id 'is' 'associate' c_name=id 'with' c_op_name=user_keyword ';';
+association : 'Category' empty_set c_set=id 'is' 'associate' c_name=id 'with' c_op_name=user_keyword ';';
  
 var_def : cnst='constant'? var_qualifier? type id  (arg_list | ('is'|'=') (exp | is_external = 'external' alias?))? ';' ;
 

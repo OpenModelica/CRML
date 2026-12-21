@@ -47,6 +47,8 @@ import org.openmodelica.crml.modelica.build.Modelica;
  */
 public final class ValueTransformer implements Modelica {
 
+    // add a parameter to check if a category is associated 
+    
     private final Transformer transformer;
 
     public ValueTransformer(Transformer transformer) {
